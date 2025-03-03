@@ -1,0 +1,2 @@
+db-migrate:
+	psql -U pastely -d pastely -f migrations/001_create_snippets_table.sql
