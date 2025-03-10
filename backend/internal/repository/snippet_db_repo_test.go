@@ -1,4 +1,4 @@
-package repository
+package repository_test
 
 import (
 	"context"
@@ -8,10 +8,11 @@ import (
 	"pastely/internal/config"
 	"pastely/internal/db"
 	"pastely/internal/errors"
-	"pastely/internal/model"
+	"pastely/internal/repository"
 	"testing"
 	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"github.com/stretchr/testify/assert"
 )
@@ -36,7 +37,7 @@ func setup() error {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	testDB, err = db.NewDB(config)
+	testDB, err = sql.Open("pgx", config.DatabaseURL)
 	if err != nil {
 		log.Fatalf("failed to setup test database: %v", err)
 	}
@@ -51,51 +52,51 @@ func teardown() error {
 	return nil
 }
 
-func TestSnippetSqlRepo(t *testing.T) {
-	repo := NewSnippetDBRepo(testDB)
-
+func TestSnippetDBRepo(t *testing.T) {
 	t.Run("Create", func(t *testing.T) {
-		ctx := context.Background()
+		repo := repository.NewSnippetDBRepo(testDB)
 
 		snippetID, _ := gonanoid.New()
-		snippet := &model.Snippet{
-			ID:        model.SnippetID(snippetID),
-			Title:     "Test Snippet",
-			Content:   "Test Content",
+		snippet := &db.Snippet{
+			ID:        snippetID,
+			Title:     "test snippet",
+			Content:   "test content",
 			UserID:    1,
 			ExpiresAt: time.Now().AddDate(0, 0, 1),
 			CreatedAt: time.Now(),
 		}
 
-		err := repo.Create(ctx, snippet)
+		err := repo.Create(context.Background(), snippet)
+
 		assert.NoError(t, err)
 
-		got, err := repo.GetByID(ctx, snippet.ID)
+		got, err := repo.GetByID(context.Background(), snippet.ID)
 		assert.NoError(t, err)
 
 		assert.Equal(t, snippet.Title, got.Title)
 	})
 
 	t.Run("Delete", func(t *testing.T) {
-		ctx := context.Background()
+		repo := repository.NewSnippetDBRepo(testDB)
 
 		snippetID, _ := gonanoid.New()
-		snippet := &model.Snippet{
-			ID:        model.SnippetID(snippetID),
-			Title:     "Test Snippet",
-			Content:   "Test Content",
+		snippet := &db.Snippet{
+			ID:        snippetID,
+			Title:     "test snippet",
+			Content:   "test content",
 			UserID:    1,
 			ExpiresAt: time.Now().AddDate(0, 0, 1),
 			CreatedAt: time.Now(),
 		}
 
-		err := repo.Create(ctx, snippet)
+		err := repo.Create(context.Background(), snippet)
+
 		assert.NoError(t, err)
 
-		err = repo.Delete(ctx, snippet.ID)
+		err = repo.Delete(context.Background(), snippet.ID)
 		assert.NoError(t, err)
 
-		_, err = repo.GetByID(ctx, snippet.ID)
+		_, err = repo.GetByID(context.Background(), snippet.ID)
 		assert.ErrorIs(t, err, errors.ErrNotFound)
 	})
 }

@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"pastely/internal/handler/dto"
-	"pastely/internal/model"
+	"pastely/internal/server"
 	"pastely/internal/service"
-	"pastely/internal/utils"
-	"time"
+
+	"github.com/go-playground/validator/v10"
 )
+
+var validate = validator.New()
 
 type SnippetHandler struct {
 	snippetService service.SnippetService
@@ -19,54 +21,57 @@ func NewSnippetHandler(snippetService service.SnippetService) *SnippetHandler {
 }
 
 func (h *SnippetHandler) GetSnippet(w http.ResponseWriter, r *http.Request) {
-	snippetID := model.SnippetID(r.PathValue("id"))
+	snippetID := r.PathValue("id")
 	if snippetID == "" {
-		utils.RespondError(w, http.StatusBadRequest, "snippet id is required", nil)
+		server.RespondError(w, http.StatusBadRequest, "snippet id is required", nil)
 		return
 	}
 
 	snippet, err := h.snippetService.GetSnippet(r.Context(), snippetID)
 	if err != nil {
-		utils.HandleServiceError(w, "get snippet", err)
+		server.HandleServiceError(w, "get snippet", err)
 		return
 	}
 
-	utils.RespondJSON(w, http.StatusOK, snippet)
+	response := dto.ToSnippetResponse(snippet)
+	server.RespondJSON(w, http.StatusOK, response)
 }
 
 func (h *SnippetHandler) CreateSnippet(w http.ResponseWriter, r *http.Request) {
 	var req dto.SnippetCreateRequest
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		utils.RespondError(w, http.StatusBadRequest, "invalid request body", err)
+		server.RespondError(w, http.StatusBadRequest, "invalid request body", err)
 		return
 	}
 
-	snippet := &model.Snippet{
-		Title:     req.Title,
-		Content:   req.Content,
-		ExpiresAt: time.Now().AddDate(0, 0, req.ExpiresAt),
+	if err := validate.Struct(req); err != nil {
+		server.RespondError(w, http.StatusBadRequest, "validation failed", err)
+		return
 	}
 
-	result, err := h.snippetService.CreateSnippet(r.Context(), snippet)
+	snippet := req.ToSnippet(0)
+
+	createdSnippet, err := h.snippetService.CreateSnippet(r.Context(), snippet)
 	if err != nil {
-		utils.HandleServiceError(w, "create snippet", err)
+		server.HandleServiceError(w, "create snippet", err)
 		return
 	}
 
-	utils.RespondJSON(w, http.StatusCreated, result)
+	response := dto.ToSnippetResponse(createdSnippet)
+	server.RespondJSON(w, http.StatusCreated, response)
 }
 
 func (h *SnippetHandler) DeleteSnippet(w http.ResponseWriter, r *http.Request) {
-	snippetID := model.SnippetID(r.PathValue("id"))
+	snippetID := r.PathValue("id")
 	if snippetID == "" {
-		utils.RespondError(w, http.StatusBadRequest, "snippet id is required", nil)
+		server.RespondError(w, http.StatusBadRequest, "snippet id is required", nil)
 		return
 	}
 
 	err := h.snippetService.DeleteSnippet(r.Context(), snippetID)
 	if err != nil {
-		utils.HandleServiceError(w, "delete snippet", err)
+		server.HandleServiceError(w, "delete snippet", err)
 		return
 	}
 
@@ -76,9 +81,10 @@ func (h *SnippetHandler) DeleteSnippet(w http.ResponseWriter, r *http.Request) {
 func (h *SnippetHandler) ListSnippets(w http.ResponseWriter, r *http.Request) {
 	snippets, err := h.snippetService.ListSnippets(r.Context())
 	if err != nil {
-		utils.HandleServiceError(w, "list snippets", err)
+		server.HandleServiceError(w, "list snippets", err)
 		return
 	}
 
-	utils.RespondJSON(w, http.StatusOK, snippets)
+	response := dto.ToSnippetsListResponse(snippets)
+	server.RespondJSON(w, http.StatusOK, response)
 }

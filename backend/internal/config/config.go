@@ -2,20 +2,20 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	ServerHost string
-	ServerPort uint16
-	DBHost     string
-	DBPort     uint16
-	DBUser     string
-	DBPassword string
-	DBName     string
+	ServerHost     string
+	ServerPort     uint16
+	DatabaseURL    string
+	LogLevel       slog.Level
+	RequestTimeout time.Duration
 }
 
 func LoadConfig(configFile string) (*Config, error) {
@@ -38,14 +38,24 @@ func LoadConfig(configFile string) (*Config, error) {
 		return nil, err
 	}
 
+	requestTimeout, err := getEnvInt("REQUEST_TIMEOUT", 5)
+	if err != nil {
+		return nil, err
+	}
+
+	if requestTimeout < 1 || requestTimeout > 65535 {
+		return nil, fmt.Errorf("invalid value for %s: %d", "REQUEST_TIMEOUT", requestTimeout)
+	}
+
+	dbURL := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable",
+		getEnv("DB_USER", "postgres"), getEnv("DB_PASSWORD", "password"), getEnv("DB_HOST", "localhost"), uint16(dbPort), getEnv("DB_NAME", "pastely"))
+
 	return &Config{
-		ServerHost: getEnv("SERVER_HOST", "localhost"),
-		ServerPort: uint16(httpPort),
-		DBHost:     getEnv("DB_HOST", "localhost"),
-		DBPort:     uint16(dbPort),
-		DBUser:     getEnv("DB_USER", "postgres"),
-		DBPassword: getEnv("DB_PASSWORD", "password"),
-		DBName:     getEnv("DB_NAME", "pastely"),
+		ServerHost:     getEnv("SERVER_HOST", "localhost"),
+		ServerPort:     uint16(httpPort),
+		DatabaseURL:    dbURL,
+		LogLevel:       parseLevel(getEnv("LOG_LEVEL", "info")),
+		RequestTimeout: time.Duration(requestTimeout) * time.Second,
 	}, nil
 }
 
@@ -68,4 +78,19 @@ func getEnvInt(key string, defaultValue int) (int, error) {
 	}
 
 	return value, nil
+}
+
+func parseLevel(level string) slog.Level {
+	switch level {
+	case "debug":
+		return slog.LevelDebug
+	case "info":
+		return slog.LevelInfo
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
 }

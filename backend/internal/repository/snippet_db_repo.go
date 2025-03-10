@@ -5,165 +5,108 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	ierr "pastely/internal/errors"
-	"pastely/internal/model"
+	"pastely/internal/db"
+	ierrors "pastely/internal/errors"
 )
 
 type snippetDBRepo struct {
-	db *sql.DB
+	queries *db.Queries
 }
 
-func (r *snippetDBRepo) GetByID(ctx context.Context, id model.SnippetID) (*model.Snippet, error) {
-	const query = `
-        SELECT id, title, content, user_id, expires_at, created_at
-        FROM snippets
-        WHERE id = $1`
+func NewSnippetDBRepo(dbconn *sql.DB) *snippetDBRepo {
+	return &snippetDBRepo{
+		queries: db.New(dbconn),
+	}
+}
 
-	snippet := &model.Snippet{}
-	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&snippet.ID,
-		&snippet.Title,
-		&snippet.Content,
-		&snippet.UserID,
-		&snippet.ExpiresAt,
-		&snippet.CreatedAt,
-	)
+func (r *snippetDBRepo) GetByID(ctx context.Context, id string) (*db.Snippet, error) {
+	snippet, err := r.queries.GetSnippetByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("get snippet %s: %w", id, ierr.ErrNotFound)
+			return nil, fmt.Errorf("get snippet %s: %w", id, ierrors.ErrNotFound)
 		}
 		return nil, fmt.Errorf("get snippet %s: %w", id, err)
 	}
-
 	return snippet, nil
 }
 
-func (r *snippetDBRepo) Create(ctx context.Context, snippet *model.Snippet) error {
-	if err := snippet.Validate(); err != nil {
+func (r *snippetDBRepo) Create(ctx context.Context, snippet *db.Snippet) error {
+	if err := r.validate(snippet); err != nil {
 		return err
 	}
 
-	const query = `
-        INSERT INTO snippets (id, title, content, user_id, expires_at, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6)`
-
-	_, err := r.db.ExecContext(ctx, query,
-		snippet.ID,
-		snippet.Title,
-		snippet.Content,
-		snippet.UserID,
-		snippet.ExpiresAt,
-		snippet.CreatedAt,
-	)
+	err := r.queries.CreateSnippet(ctx, &db.CreateSnippetParams{
+		ID:        snippet.ID,
+		Title:     snippet.Title,
+		Content:   snippet.Content,
+		UserID:    snippet.UserID,
+		ExpiresAt: snippet.ExpiresAt,
+		CreatedAt: snippet.CreatedAt,
+	})
 	if err != nil {
 		return fmt.Errorf("create snippet: %w", err)
 	}
-
 	return nil
 }
 
-func (r *snippetDBRepo) Update(ctx context.Context, snippet *model.Snippet) error {
-	if err := snippet.Validate(); err != nil {
+func (r *snippetDBRepo) Update(ctx context.Context, snippet *db.Snippet) error {
+	if err := r.validate(snippet); err != nil {
 		return err
 	}
 
-	const query = `
-        UPDATE snippets
-        SET title = $1, content = $2, user_id = $3, expires_at = $4, created_at = $5
-        WHERE id = $6`
-
-	result, err := r.db.ExecContext(ctx, query,
-		snippet.Title,
-		snippet.Content,
-		snippet.UserID,
-		snippet.ExpiresAt,
-		snippet.CreatedAt,
-		snippet.ID,
-	)
+	err := r.queries.UpdateSnippet(ctx, &db.UpdateSnippetParams{
+		ID:        snippet.ID,
+		Title:     snippet.Title,
+		Content:   snippet.Content,
+		UserID:    snippet.UserID,
+		ExpiresAt: snippet.ExpiresAt,
+		CreatedAt: snippet.CreatedAt,
+	})
 	if err != nil {
-		return fmt.Errorf("update snippet %s: %w", snippet.ID, err)
+		return fmt.Errorf("update snippet: %w", err)
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected: %w", err)
-	}
-
-	if rowsAffected == 0 {
-		return fmt.Errorf("update snippet %s: %w", snippet.ID, ierr.ErrNotFound)
-	}
-
 	return nil
 }
 
-func (r *snippetDBRepo) Delete(ctx context.Context, id model.SnippetID) error {
-	const query = `
-        DELETE FROM snippets
-        WHERE id = $1`
-
-	result, err := r.db.ExecContext(ctx, query, id)
+func (r *snippetDBRepo) Delete(ctx context.Context, id string) error {
+	err := r.queries.DeleteSnippet(ctx, id)
 	if err != nil {
 		return fmt.Errorf("delete snippet %s: %w", id, err)
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected: %w", err)
-	}
-
-	if rowsAffected == 0 {
-		return fmt.Errorf("delete snippet %s: %w", id, ierr.ErrNotFound)
-	}
-
 	return nil
 }
 
-func (r *snippetDBRepo) CountByUser(ctx context.Context, userID uint) (int, error) {
-	const query = `
-        SELECT COUNT(*)
-        FROM snippets
-        WHERE user_id = $1`
-
-	var count int
-	err := r.db.QueryRowContext(ctx, query, userID).Scan(&count)
+func (r *snippetDBRepo) CountByUser(ctx context.Context, userID int64) (int, error) {
+	count, err := r.queries.CountSnippetsByUser(ctx, int64(userID))
 	if err != nil {
 		return 0, fmt.Errorf("count snippets for user %d: %w", userID, err)
 	}
-
-	return count, nil
+	return int(count), nil
 }
 
-func (r *snippetDBRepo) FindAll(ctx context.Context) ([]*model.Snippet, error) {
-	const query = `
-        SELECT id, title, content, user_id, expires_at, created_at
-        FROM snippets
-        ORDER BY created_at DESC`
-
-	rows, err := r.db.QueryContext(ctx, query)
+func (r *snippetDBRepo) FindAll(ctx context.Context) ([]*db.Snippet, error) {
+	snippets, err := r.queries.ListSnippets(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("list all snippets: %w", err)
+		return nil, fmt.Errorf("find all snippets: %w", err)
 	}
-	defer rows.Close()
-
-	snippets := make([]*model.Snippet, 0)
-	for rows.Next() {
-		snippet := &model.Snippet{}
-		err := rows.Scan(&snippet.ID, &snippet.Title, &snippet.Content, &snippet.UserID, &snippet.ExpiresAt, &snippet.CreatedAt)
-		if err != nil {
-			return nil, fmt.Errorf("read snippet row: %w", err)
-		}
-		snippets = append(snippets, snippet)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate snippet rows: %w", err)
-	}
-
 	return snippets, nil
 }
 
-func NewSnippetDBRepo(db *sql.DB) SnippetRepo {
-	return &snippetDBRepo{
-		db: db,
+func (r *snippetDBRepo) validate(s *db.Snippet) error {
+	if s.ID == "" {
+		return ierrors.ErrValidation
 	}
+	if s.Title == "" {
+		return ierrors.ErrValidation
+	}
+	if s.Content == "" {
+		return ierrors.ErrValidation
+	}
+	if s.CreatedAt.IsZero() {
+		return ierrors.ErrValidation
+	}
+	if s.ExpiresAt.IsZero() {
+		return ierrors.ErrValidation
+	}
+	return nil
 }

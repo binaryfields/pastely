@@ -3,11 +3,12 @@ package service
 import (
 	"context"
 	"fmt"
+	"pastely/internal/db"
 	"pastely/internal/errors"
-	ierr "pastely/internal/errors"
-	"pastely/internal/model"
 	"pastely/internal/repository"
 	"time"
+
+	ierrors "pastely/internal/errors"
 
 	gonanoid "github.com/matoous/go-nanoid/v2"
 )
@@ -18,7 +19,7 @@ type snippetService struct {
 	repo repository.SnippetRepo
 }
 
-func (s *snippetService) GetSnippet(ctx context.Context, snippetID model.SnippetID) (*model.Snippet, error) {
+func (s *snippetService) GetSnippet(ctx context.Context, snippetID string) (*db.Snippet, error) {
 	snippet, err := s.repo.GetByID(ctx, snippetID)
 	if err != nil {
 		return nil, fmt.Errorf("get snippet service: %w", err)
@@ -34,13 +35,13 @@ func (s *snippetService) GetSnippet(ctx context.Context, snippetID model.Snippet
 	return snippet, nil
 }
 
-func (s *snippetService) CreateSnippet(ctx context.Context, snippet *model.Snippet) (*model.Snippet, error) {
+func (s *snippetService) CreateSnippet(ctx context.Context, snippet *db.Snippet) (*db.Snippet, error) {
 	snippetID, err := gonanoid.New()
 	if err != nil {
 		return nil, fmt.Errorf("generate snippet ID: %w", err)
 	}
 
-	snippet.ID = model.SnippetID(snippetID)
+	snippet.ID = snippetID
 	snippet.CreatedAt = time.Now()
 
 	if err := s.validate(ctx, snippet, true); err != nil {
@@ -54,7 +55,7 @@ func (s *snippetService) CreateSnippet(ctx context.Context, snippet *model.Snipp
 	return snippet, nil
 }
 
-func (s *snippetService) DeleteSnippet(ctx context.Context, snippetID model.SnippetID) error {
+func (s *snippetService) DeleteSnippet(ctx context.Context, snippetID string) error {
 	err := s.repo.Delete(ctx, snippetID)
 	if err != nil {
 		return fmt.Errorf("delete snippet service: %w", err)
@@ -62,7 +63,7 @@ func (s *snippetService) DeleteSnippet(ctx context.Context, snippetID model.Snip
 	return nil
 }
 
-func (s *snippetService) ListSnippets(ctx context.Context) ([]*model.Snippet, error) {
+func (s *snippetService) ListSnippets(ctx context.Context) ([]*db.Snippet, error) {
 	snippets, err := s.repo.FindAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list snippets service: %w", err)
@@ -70,13 +71,13 @@ func (s *snippetService) ListSnippets(ctx context.Context) ([]*model.Snippet, er
 	return snippets, nil
 }
 
-func (s *snippetService) validate(ctx context.Context, snippet *model.Snippet, isNew bool) error {
+func (s *snippetService) validate(ctx context.Context, snippet *db.Snippet, isNew bool) error {
 	if snippet == nil {
-		return fmt.Errorf("snippet is nil: %w", ierr.ErrValidation)
+		return fmt.Errorf("snippet is nil: %w", ierrors.ErrValidation)
 	}
 
 	if time.Now().After(snippet.ExpiresAt) {
-		return fmt.Errorf("expiration time must be in the future: %w", ierr.ErrValidation)
+		return fmt.Errorf("expiration time must be in the future: %w", ierrors.ErrValidation)
 	}
 
 	if isNew {

@@ -1,2 +1,15 @@
+set dotenv-load
+
+build:
+	go build -o bin/server cmd/server/main.go
+
+test:
+	go test -v ./...
+
 db-migrate:
-	psql -U pastely -d pastely -f migrations/001_create_snippets_table.sql
+	goose -dir migrations postgres "user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=disable" up
+
+generate-docs:
+    swag init -g cmd/server/main.go
+generate-sqlc:
+     sqlc generate
