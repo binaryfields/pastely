@@ -32,12 +32,10 @@ func TestMain(m *testing.M) {
 }
 
 func setup() error {
-	config, err := config.LoadConfig("../../.env.test")
-	if err != nil {
-		log.Fatalf("failed to load config: %v", err)
-	}
+	config := config.MustLoad("../../conf/test.yaml")
+	var err error
 
-	testDB, err = sql.Open("pgx", config.DatabaseURL)
+	testDB, err = sql.Open("pgx", config.Database.URL)
 	if err != nil {
 		log.Fatalf("failed to setup test database: %v", err)
 	}
@@ -53,8 +51,8 @@ func teardown() error {
 }
 
 func TestSnippetDBRepo(t *testing.T) {
-	t.Run("Create", func(t *testing.T) {
-		repo := repository.NewSnippetDBRepo(testDB)
+	t.Run("create", func(t *testing.T) {
+		repo := repository.NewSnippetRepo(testDB)
 
 		snippetID, _ := gonanoid.New()
 		snippet := &db.Snippet{
@@ -76,8 +74,8 @@ func TestSnippetDBRepo(t *testing.T) {
 		assert.Equal(t, snippet.Title, got.Title)
 	})
 
-	t.Run("Delete", func(t *testing.T) {
-		repo := repository.NewSnippetDBRepo(testDB)
+	t.Run("delete", func(t *testing.T) {
+		repo := repository.NewSnippetRepo(testDB)
 
 		snippetID, _ := gonanoid.New()
 		snippet := &db.Snippet{

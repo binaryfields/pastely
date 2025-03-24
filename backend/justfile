@@ -1,7 +1,7 @@
 set dotenv-load
 
 build:
-	go build -o bin/server cmd/server/main.go
+	go build -o bin/snippet-api cmd/api/main.go
 
 test:
 	go test -v ./...
@@ -10,6 +10,7 @@ db-migrate:
 	goose -dir migrations postgres "user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=disable" up
 
 generate-docs:
-    swag init -g cmd/server/main.go
+    swag init -g cmd/api/main.go
+
 generate-sqlc:
-     sqlc generate
+    sqlc generate

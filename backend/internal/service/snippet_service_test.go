@@ -9,16 +9,17 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	ierrors "pastely/internal/errors"
-	imock "pastely/internal/mock"
+	"pastely/internal/repository"
 	"pastely/internal/service"
+	"pastely/internal/testutils"
 )
 
 func TestGetSnippet(t *testing.T) {
-	mockSnippetRepo := new(imock.SnippetRepoMock)
+	mockSnippetRepo := new(repository.SnippetRepoMock)
 	snippetService := service.NewSnippetService(mockSnippetRepo)
-	testSnippet := imock.CreateTestSnippet("test-id", "Test Title", "Test Content", 1)
+	testSnippet := testutils.CreateTestSnippet("test-id", "Test Title", "Test Content", 1)
 
-	t.Run("Success", func(t *testing.T) {
+	t.Run("success", func(t *testing.T) {
 		mockSnippetRepo.On("GetByID", mock.Anything, "test-id").Return(testSnippet, nil).Once()
 
 		result, err := snippetService.GetSnippet(context.Background(), "test-id")
@@ -29,7 +30,7 @@ func TestGetSnippet(t *testing.T) {
 		mockSnippetRepo.AssertExpectations(t)
 	})
 
-	t.Run("Not Found", func(t *testing.T) {
+	t.Run("not found", func(t *testing.T) {
 		mockSnippetRepo.On("GetByID", mock.Anything, "non-existent").Return(nil, ierrors.ErrNotFound).Once()
 
 		result, err := snippetService.GetSnippet(context.Background(), "non-existent")

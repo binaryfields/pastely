@@ -2,95 +2,92 @@ package config
 
 import (
 	"fmt"
-	"log/slog"
+	"log"
 	"os"
-	"strconv"
+	"pastely/internal/httpx"
 	"time"
 
-	"github.com/joho/godotenv"
+	"gopkg.in/yaml.v3"
 )
 
 type Config struct {
-	ServerHost     string
-	ServerPort     uint16
-	DatabaseURL    string
-	LogLevel       slog.Level
-	RequestTimeout time.Duration
+	Server   httpx.ServerConfig
+	Database struct {
+		URL string
+	}
+	Auth struct {
+		Issuer        string        `yaml:"issuer"`
+		Secret        string        `yaml:"secret"`
+		AccessExpiry  time.Duration `yaml:"access_expiry"`
+		RefreshExpiry time.Duration `yaml:"refresh_expiry"`
+	}
 }
 
-func LoadConfig(configFile string) (*Config, error) {
-	err := godotenv.Load(configFile)
+func Load(path string) (*Config, error) {
+	content, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to load environment variables: %w", err)
+		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	httpPort, err := getEnvInt("SERVER_PORT", 8000)
+	config := &Config{}
+	config.setDefaults()
+	err = yaml.Unmarshal(content, config)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to unmarshal config file: %w", err)
 	}
 
-	if httpPort < 1 || httpPort > 65535 {
-		return nil, fmt.Errorf("invalid value for %s: %d", "SERVER_PORT", httpPort)
+	if err := config.validate(); err != nil {
+		return nil, fmt.Errorf("configuration validation failed: %v", err)
 	}
 
-	dbPort, err := getEnvInt("DB_PORT", 5432)
-	if err != nil {
-		return nil, err
-	}
-
-	requestTimeout, err := getEnvInt("REQUEST_TIMEOUT", 5)
-	if err != nil {
-		return nil, err
-	}
-
-	if requestTimeout < 1 || requestTimeout > 65535 {
-		return nil, fmt.Errorf("invalid value for %s: %d", "REQUEST_TIMEOUT", requestTimeout)
-	}
-
-	dbURL := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable",
-		getEnv("DB_USER", "postgres"), getEnv("DB_PASSWORD", "password"), getEnv("DB_HOST", "localhost"), uint16(dbPort), getEnv("DB_NAME", "pastely"))
-
-	return &Config{
-		ServerHost:     getEnv("SERVER_HOST", "localhost"),
-		ServerPort:     uint16(httpPort),
-		DatabaseURL:    dbURL,
-		LogLevel:       parseLevel(getEnv("LOG_LEVEL", "info")),
-		RequestTimeout: time.Duration(requestTimeout) * time.Second,
-	}, nil
+	return config, nil
 }
 
-func getEnv(key, defaultVal string) string {
-	if value, exists := os.LookupEnv(key); exists {
-		return value
-	}
-	return defaultVal
-}
-
-func getEnvInt(key string, defaultValue int) (int, error) {
-	valueText := os.Getenv(key)
-	if valueText == "" {
-		return defaultValue, nil
-	}
-
-	value, err := strconv.Atoi(valueText)
+func MustLoad(path string) *Config {
+	config, err := Load(path)
 	if err != nil {
-		return 0, fmt.Errorf("invalid value for %s: %w", key, err)
+		log.Fatalf("failed to load config %s: %s", path, err.Error())
 	}
-
-	return value, nil
+	return config
 }
 
-func parseLevel(level string) slog.Level {
-	switch level {
-	case "debug":
-		return slog.LevelDebug
-	case "info":
-		return slog.LevelInfo
-	case "warn":
-		return slog.LevelWarn
-	case "error":
-		return slog.LevelError
-	default:
-		return slog.LevelInfo
+func (c *Config) setDefaults() {
+	if c.Server.Host == "" {
+		c.Server.Host = "localhost"
 	}
+	if c.Server.Port == 0 {
+		c.Server.Port = 8000
+	}
+	if c.Server.Timeout == 0 {
+		c.Server.Timeout = time.Duration(30) * time.Second
+	}
+
+	if c.Auth.Issuer == "" {
+		c.Auth.Issuer = "pastely-api"
+	}
+	if c.Auth.AccessExpiry == 0 {
+		c.Auth.AccessExpiry = time.Duration(24) * time.Hour
+	}
+	if c.Auth.RefreshExpiry == 0 {
+		c.Auth.RefreshExpiry = time.Duration(24*30) * time.Hour
+	}
+}
+
+func (c *Config) validate() error {
+	if c.Server.Port < 0 || c.Server.Port > 65535 {
+		return fmt.Errorf("server port must be between 0 and 65535")
+	}
+	if c.Server.Timeout < 0 {
+		return fmt.Errorf("server timeout cannot be negative")
+	}
+	if c.Database.URL == "" {
+		return fmt.Errorf("database URL cannot be empty")
+	}
+	if c.Auth.Secret == "" {
+		return fmt.Errorf("JWT secret cannot be empty")
+	}
+	if c.Auth.AccessExpiry <= 0 {
+		return fmt.Errorf("JWT expiry must be positive")
+	}
+	return nil
 }

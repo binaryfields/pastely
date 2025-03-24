@@ -1,0 +1,4 @@
+database:
+  url: postgres://pastely:pastely123@localhost:5432/pastely_test?sslmode=disable
+auth:
+  secret: "secret_key"
