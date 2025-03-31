@@ -1,4 +1,9 @@
+server:
+
 database:
-  url: postgres://pastely:pastely123@localhost:5432/pastely_test?sslmode=disable
+  user: pastely
+  password: pastely
+  database: pastelytest
+
 auth:
-  secret: "secret_key"
+  secret: "secret"

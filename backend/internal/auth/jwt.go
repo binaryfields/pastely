@@ -21,29 +21,30 @@ type Tokens struct {
 	ExpiresIn    int    `json:"expires_in"`
 }
 
-type JWTService struct {
-	issuer        string
-	secret        []byte
-	accessExpiry  time.Duration
-	refreshExpiry time.Duration
+type JWTConfig struct {
+	Issuer        string        `yaml:"issuer"`
+	Secret        string        `yaml:"secret"`
+	AccessExpiry  time.Duration `yaml:"access_expiry"`
+	RefreshExpiry time.Duration `yaml:"refresh_expiry"`
 }
 
-func NewJWTService(issuer string, secret string, accessExpiry time.Duration, refreshExpiry time.Duration) *JWTService {
+type JWTService struct {
+	config JWTConfig
+}
+
+func NewJWTService(config JWTConfig) *JWTService {
 	return &JWTService{
-		issuer:        issuer,
-		secret:        []byte(secret),
-		accessExpiry:  accessExpiry,
-		refreshExpiry: refreshExpiry,
+		config: config,
 	}
 }
 
 func (s *JWTService) GenerateTokens(userID int64, email string) (*Tokens, error) {
-	accessToken, err := s.generateToken(userID, email, s.accessExpiry)
+	accessToken, err := s.generateToken(userID, email, s.config.AccessExpiry)
 	if err != nil {
 		return nil, fmt.Errorf("generate access token: %w", err)
 	}
 
-	refreshToken, err := s.generateToken(userID, email, s.refreshExpiry)
+	refreshToken, err := s.generateToken(userID, email, s.config.RefreshExpiry)
 	if err != nil {
 		return nil, fmt.Errorf("generate refresh token: %w", err)
 	}
@@ -51,7 +52,7 @@ func (s *JWTService) GenerateTokens(userID int64, email string) (*Tokens, error)
 	return &Tokens{
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
-		ExpiresIn:    int(s.accessExpiry * time.Second),
+		ExpiresIn:    int(s.config.AccessExpiry * time.Second),
 	}, nil
 }
 
@@ -69,7 +70,7 @@ func (s *JWTService) ValidateToken(tokenString string) (*Claims, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return s.secret, nil
+		return s.config.Secret, nil
 	})
 
 	if err != nil || !token.Valid {
@@ -90,7 +91,7 @@ func (s *JWTService) generateToken(userID int64, email string, expiry time.Durat
 		UserID: userID,
 		Email:  email,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    s.issuer,
+			Issuer:    s.config.Issuer,
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(expiry)),
@@ -98,7 +99,7 @@ func (s *JWTService) generateToken(userID int64, email string, expiry time.Durat
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	signedToken, err := token.SignedString(s.secret)
+	signedToken, err := token.SignedString(s.config.Secret)
 	if err != nil {
 		return "", fmt.Errorf("sign token: %w", err)
 	}

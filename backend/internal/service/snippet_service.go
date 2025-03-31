@@ -17,12 +17,12 @@ import (
 const MaxSnippetsPerUser = 1000
 
 type SnippetService struct {
-	repo repository.SnippetRepo
+	repo          repository.SnippetRepo
 }
 
 func NewSnippetService(repo repository.SnippetRepo) *SnippetService {
 	return &SnippetService{
-		repo: repo,
+		repo:          repo,
 	}
 }
 

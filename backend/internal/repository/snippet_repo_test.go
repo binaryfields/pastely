@@ -33,13 +33,7 @@ func TestMain(m *testing.M) {
 
 func setup() error {
 	config := config.MustLoad("../../conf/test.yaml")
-	var err error
-
-	testDB, err = sql.Open("pgx", config.Database.URL)
-	if err != nil {
-		log.Fatalf("failed to setup test database: %v", err)
-	}
-
+	testDB = db.MustConnect(config.Database)
 	return nil
 }
 

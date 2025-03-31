@@ -2,9 +2,9 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"pastely/internal/auth"
 	"pastely/internal/config"
 	"pastely/internal/db"
@@ -19,22 +19,28 @@ import (
 	"github.com/justinas/alice"
 )
 
-var configFile = flag.String("f", "etc/config.yaml", "the config file")
-
 func main() {
-	config := config.MustLoad(*configFile)
+	configPath := flag.String("config", "config.yaml", "path to config file")
+	flag.Parse()
 
-	db := db.MustConnect(config.Database.URL)
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	})))
+
+	config := config.MustLoad(*configPath)
+
+	db := db.MustConnect(config.Database)
 	defer db.Close()
 
-	jwtService := auth.NewJWTService(config.Auth.Issuer, config.Auth.Secret, config.Auth.AccessExpiry, config.Auth.RefreshExpiry)
 	userRepo := repository.NewUserRepo(db)
-	authService := service.NewAuthService(jwtService, userRepo)
-	authHandler := handler.NewAuthHandler(authService)
-	authMiddleware := imiddleware.AuthMiddleware(jwtService)
-
 	snippetRepo := repository.NewSnippetRepo(db)
+
+	jwtService := auth.NewJWTService(config.Auth)
+	authService := service.NewAuthService(jwtService, userRepo)
 	snippetService := service.NewSnippetService(snippetRepo)
+
+	authMiddleware := imiddleware.AuthMiddleware(jwtService)
+	authHandler := handler.NewAuthHandler(authService)
 	snippetHandler := handler.NewSnippetHandler(snippetService)
 
 	routes := http.NewServeMux()
@@ -51,6 +57,5 @@ func main() {
 	server := httpx.NewServer(config.Server, wrappedRoutes)
 	defer server.Stop()
 
-	slog.Info("Starting server...", slog.String("address", fmt.Sprintf("%s:%d", config.Server.Host, config.Server.Port)))
 	server.Start()
 }

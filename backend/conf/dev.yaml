@@ -1,4 +1,17 @@
+server:
+  host: "0.0.0.0"
+  port: 8000
+  timeout: 10s
+
 database:
-  url: postgres://pastely:pastely123@localhost:5432/pastely?sslmode=disable
+  host: localhost
+  port: 5432
+  user: pastely
+  password: pastely
+  database: pastely
+
 auth:
-  secret: "secret_key"
+  issuer: "pastely"
+  secret: "secret"
+  access_expiry: 24h
+  refresh_expiry: 720h

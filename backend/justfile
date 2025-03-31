@@ -1,16 +1,25 @@
 set dotenv-load
 
-build:
-	go build -o bin/snippet-api cmd/api/main.go
+build-api:
+	go build -o bin/pastely-api cmd/api/main.go
+
+dev-api:
+    go run cmd/api/main.go -config conf/dev.yaml
 
 test:
 	go test -v ./...
 
 db-migrate:
-	goose -dir migrations postgres "user=$DB_USER password=$DB_PASSWORD dbname=$DB_NAME sslmode=disable" up
+	goose -dir migrations postgres "user=pastely password=pastely dbname=pastely sslmode=disable" up
 
-generate-docs:
+dbtest-migrate:
+	goose -dir migrations postgres "user=pastely password=pastely dbname=pastelytest sslmode=disable" up
+
+swag-gen:
     swag init -g cmd/api/main.go
 
-generate-sqlc:
+sqlc-gen:
     sqlc generate
+
+test-login:
+    xh post localhost:8000/auth/login email=admin@pastely.io password=secret
