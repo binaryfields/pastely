@@ -3,20 +3,11 @@ package main
 import (
 	"flag"
 	"log/slog"
-	"net/http"
 	"os"
-	"pastely/internal/auth"
-	"pastely/internal/config"
-	"pastely/internal/db"
-	"pastely/internal/handler"
-	"pastely/internal/httpx"
-	"pastely/internal/repository"
-	"pastely/internal/service"
 
-	imiddleware "pastely/internal/middleware"
-
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/justinas/alice"
+	"pastely/internal/app"
+	"pastely/internal/platform/config"
+	"pastely/internal/platform/database"
 )
 
 func main() {
@@ -27,35 +18,13 @@ func main() {
 		Level: slog.LevelInfo,
 	})))
 
-	config := config.MustLoad(*configPath)
+	cfg := config.MustLoad(*configPath)
 
-	db := db.MustConnect(config.Database)
+	db := database.MustConnect(cfg.Database)
 	defer db.Close()
 
-	userRepo := repository.NewUserRepo(db)
-	snippetRepo := repository.NewSnippetRepo(db)
+	application := app.New(cfg, db)
+	defer application.Stop()
 
-	jwtService := auth.NewJWTService(config.Auth)
-	authService := service.NewAuthService(jwtService, userRepo)
-	snippetService := service.NewSnippetService(snippetRepo)
-
-	authMiddleware := imiddleware.AuthMiddleware(jwtService)
-	authHandler := handler.NewAuthHandler(authService)
-	snippetHandler := handler.NewSnippetHandler(snippetService)
-
-	routes := http.NewServeMux()
-	handler.SetupRoutes(routes, authMiddleware, authHandler, snippetHandler)
-
-	wrappedRoutes := alice.New(
-		middleware.RequestID,
-		middleware.RealIP,
-		middleware.Logger,
-		middleware.Recoverer,
-		middleware.Timeout(config.Server.Timeout),
-	).Then(routes)
-
-	server := httpx.NewServer(config.Server, wrappedRoutes)
-	defer server.Stop()
-
-	server.Start()
+	application.Start()
 }
