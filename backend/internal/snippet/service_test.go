@@ -13,18 +13,21 @@ import (
 	"pastely/internal/app"
 	"pastely/internal/platform/clock"
 	"pastely/internal/platform/database"
+	"pastely/internal/platform/httpx"
 	"pastely/internal/platform/id"
 	"pastely/internal/platform/session"
 )
 
-func createTestSnippet(snippetID string, title string, content string, userID int64) *database.Snippet {
+func createTestSnippetRow(snippetID string, title string, content string, userID int64, username string) *database.GetSnippetWithAuthorRow {
 	now := time.Now()
-	return &database.Snippet{
+	return &database.GetSnippetWithAuthorRow{
 		ID:        snippetID,
+		UserID:    userID,
 		Title:     title,
 		Content:   content,
-		UserID:    userID,
+		Language:  "plaintext",
 		ExpiresAt: now.Add(24 * time.Hour),
+		Username:  username,
 	}
 }
 
@@ -33,23 +36,25 @@ func TestGetSnippet(t *testing.T) {
 	mockClock := clock.NewMockClock(time.Now())
 	mockIDGen := &id.MockGenerator{ID: "test-id", Err: nil}
 	snippetService := NewService(mockRepo, mockClock, mockIDGen)
-	testSnippet := createTestSnippet("test-id", "Test Title", "Test Content", 1)
+	testSnippet := createTestSnippetRow("test-id", "Test Title", "Test Content", 1, "testuser")
 
 	t.Run("success", func(t *testing.T) {
-		mockRepo.On("GetSnippetByID", mock.Anything, "test-id").Return(testSnippet, nil).Once()
+		mockRepo.On("GetSnippetWithAuthor", mock.Anything, "test-id").Return(testSnippet, nil).Once()
+		mockRepo.On("IncrementSnippetViews", mock.Anything, "test-id").Return(int64(1), nil).Once()
+		mockRepo.On("CountSnippetLikes", mock.Anything, "test-id").Return(int64(0), nil).Once()
 
-		result, err := snippetService.GetSnippet(context.Background(), "test-id")
+		result, err := snippetService.GetSnippet(context.Background(), "test-id", nil)
 
 		assert.NoError(t, err)
-		assert.Equal(t, testSnippet, result)
+		assert.Equal(t, testSnippet, result.Row)
 
 		mockRepo.AssertExpectations(t)
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		mockRepo.On("GetSnippetByID", mock.Anything, "non-existent").Return(nil, sql.ErrNoRows).Once()
+		mockRepo.On("GetSnippetWithAuthor", mock.Anything, "non-existent").Return(nil, sql.ErrNoRows).Once()
 
-		result, err := snippetService.GetSnippet(context.Background(), "non-existent")
+		result, err := snippetService.GetSnippet(context.Background(), "non-existent", nil)
 
 		assert.Error(t, err)
 		assert.True(t, errors.Is(err, app.ErrNotFound))
@@ -65,19 +70,25 @@ func TestListSnippets(t *testing.T) {
 	mockIDGen := &id.MockGenerator{ID: "test-id", Err: nil}
 	snippetService := NewService(mockRepo, mockClock, mockIDGen)
 
+	defaultSort := httpx.SortParams{SortBy: "created_at", SortOrder: "desc"}
+
 	t.Run("success", func(t *testing.T) {
-		testSnippets := []*database.Snippet{
-			createTestSnippet("test-id-1", "Test Title 1", "Test Content 1", 1),
-			createTestSnippet("test-id-2", "Test Title 2", "Test Content 2", 2),
+		now := time.Now()
+		testSnippets := []*database.ListSnippetsRow{
+			{ID: "test-id-1", UserID: 1, Title: "Test Title 1", Content: "Test Content 1", Language: "go", ExpiresAt: now.Add(24 * time.Hour), Username: "user1"},
+			{ID: "test-id-2", UserID: 2, Title: "Test Title 2", Content: "Test Content 2", Language: "python", ExpiresAt: now.Add(24 * time.Hour), Username: "user2"},
 		}
 		expectedParams := &database.ListSnippetsParams{
-			Limit:  20,
-			Offset: 0,
+			Limit:     20,
+			Offset:    0,
+			Username:  "",
+			SortBy:    "created_at",
+			SortOrder: "desc",
 		}
 		mockRepo.On("ListSnippets", mock.Anything, expectedParams).Return(testSnippets, nil).Once()
-		mockRepo.On("CountSnippets", mock.Anything).Return(int64(2), nil).Once()
+		mockRepo.On("CountSnippets", mock.Anything, "").Return(int64(2), nil).Once()
 
-		result, err := snippetService.ListSnippets(context.Background(), 1, 20)
+		result, err := snippetService.ListSnippets(context.Background(), "", 1, 20, defaultSort)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -90,13 +101,16 @@ func TestListSnippets(t *testing.T) {
 
 	t.Run("empty list", func(t *testing.T) {
 		expectedParams := &database.ListSnippetsParams{
-			Limit:  20,
-			Offset: 0,
+			Limit:     20,
+			Offset:    0,
+			Username:  "",
+			SortBy:    "created_at",
+			SortOrder: "desc",
 		}
-		mockRepo.On("ListSnippets", mock.Anything, expectedParams).Return([]*database.Snippet{}, nil).Once()
-		mockRepo.On("CountSnippets", mock.Anything).Return(int64(0), nil).Once()
+		mockRepo.On("ListSnippets", mock.Anything, expectedParams).Return([]*database.ListSnippetsRow{}, nil).Once()
+		mockRepo.On("CountSnippets", mock.Anything, "").Return(int64(0), nil).Once()
 
-		result, err := snippetService.ListSnippets(context.Background(), 1, 20)
+		result, err := snippetService.ListSnippets(context.Background(), "", 1, 20, defaultSort)
 
 		assert.NoError(t, err)
 		assert.NotNil(t, result)
@@ -108,12 +122,15 @@ func TestListSnippets(t *testing.T) {
 
 	t.Run("error", func(t *testing.T) {
 		expectedParams := &database.ListSnippetsParams{
-			Limit:  20,
-			Offset: 0,
+			Limit:     20,
+			Offset:    0,
+			Username:  "",
+			SortBy:    "created_at",
+			SortOrder: "desc",
 		}
 		mockRepo.On("ListSnippets", mock.Anything, expectedParams).Return(nil, errors.New("database error")).Once()
 
-		result, err := snippetService.ListSnippets(context.Background(), 1, 20)
+		result, err := snippetService.ListSnippets(context.Background(), "", 1, 20, defaultSort)
 
 		assert.Error(t, err)
 		assert.Nil(t, result)
@@ -127,11 +144,15 @@ func TestDeleteSnippet(t *testing.T) {
 	mockClock := clock.NewMockClock(time.Now())
 	mockIDGen := &id.MockGenerator{ID: "test-id", Err: nil}
 	snippetService := NewService(mockRepo, mockClock, mockIDGen)
-	ownerSession := &session.Session{UserID: 1, Email: "owner@test.com"}
-	otherSession := &session.Session{UserID: 2, Email: "other@test.com"}
+	ownerSession := &session.Session{UserID: 1, Username: "owner"}
+	otherSession := &session.Session{UserID: 2, Username: "other"}
 
 	t.Run("success", func(t *testing.T) {
-		testSnippet := createTestSnippet("test-id", "Test Title", "Test Content", 1)
+		now := time.Now()
+		testSnippet := &database.Snippet{
+			ID: "test-id", UserID: 1, Title: "Test Title", Content: "Test Content",
+			Language: "plaintext", ExpiresAt: now.Add(24 * time.Hour),
+		}
 		mockRepo.On("GetSnippetByID", mock.Anything, "test-id").Return(testSnippet, nil).Once()
 		mockRepo.On("DeleteSnippet", mock.Anything, "test-id").Return(int64(1), nil).Once()
 
@@ -143,7 +164,11 @@ func TestDeleteSnippet(t *testing.T) {
 	})
 
 	t.Run("forbidden - not owner", func(t *testing.T) {
-		testSnippet := createTestSnippet("test-id", "Test Title", "Test Content", 1)
+		now := time.Now()
+		testSnippet := &database.Snippet{
+			ID: "test-id", UserID: 1, Title: "Test Title", Content: "Test Content",
+			Language: "plaintext", ExpiresAt: now.Add(24 * time.Hour),
+		}
 		mockRepo.On("GetSnippetByID", mock.Anything, "test-id").Return(testSnippet, nil).Once()
 
 		err := snippetService.DeleteSnippet(context.Background(), "test-id", otherSession)

@@ -48,7 +48,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, tokens, err := h.service.Register(r.Context(), req.Email, req.Password, req.Name)
+	user, tokens, err := h.service.Register(r.Context(), req.Email, req.Password, req.Username)
 	if err != nil {
 		httpx.HandleError(w, r, err)
 		return
@@ -85,6 +85,6 @@ func toUserResponse(user *database.User) *UserResponse {
 	return &UserResponse{
 		ID:    user.ID,
 		Email: user.Email,
-		Name:  user.Name,
+		Username: user.Username,
 	}
 }

@@ -11,10 +11,19 @@ import (
 
 type Snippet struct {
 	ID        string       `json:"id"`
+	UserID    int64        `json:"user_id"`
 	Title     string       `json:"title"`
 	Content   string       `json:"content"`
-	UserID    int64        `json:"user_id"`
+	Language  string       `json:"language"`
+	Size      int32        `json:"size"`
+	Views     int32        `json:"views"`
 	ExpiresAt time.Time    `json:"expires_at"`
+	CreatedAt sql.NullTime `json:"created_at"`
+}
+
+type SnippetLike struct {
+	SnippetID string       `json:"snippet_id"`
+	UserID    int64        `json:"user_id"`
 	CreatedAt sql.NullTime `json:"created_at"`
 }
 
@@ -22,7 +31,7 @@ type User struct {
 	ID        int64        `json:"id"`
 	Email     string       `json:"email"`
 	Password  string       `json:"password"`
-	Name      string       `json:"name"`
+	Username  string       `json:"username"`
 	CreatedAt sql.NullTime `json:"created_at"`
 	UpdatedAt sql.NullTime `json:"updated_at"`
 }

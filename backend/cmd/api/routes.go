@@ -9,5 +9,5 @@ import (
 
 func RegisterRoutes(mux *http.ServeMux, c *Container) {
 	auth.RegisterRoutes(mux, auth.NewHandler(c.AuthService))
-	snippet.RegisterRoutes(mux, snippet.NewHandler(c.SnippetService), c.AuthMiddleware)
+	snippet.RegisterRoutes(mux, snippet.NewHandler(c.SnippetService), c.AuthMiddleware, c.OptionalAuthMiddleware)
 }

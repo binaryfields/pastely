@@ -10,7 +10,7 @@ const (
 
 type Session struct {
 	UserID int64
-	Email  string
+	Username string
 }
 
 func GetSession(ctx context.Context) (*Session, bool) {

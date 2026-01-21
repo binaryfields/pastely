@@ -15,7 +15,7 @@ type LoginRequest struct {
 type RegisterRequest struct {
 	Email    string `json:"email" validate:"required,email"`
 	Password string `json:"password" validate:"required,min=8"`
-	Name     string `json:"name" validate:"required"`
+	Username string `json:"username" validate:"required"`
 }
 
 type RefreshTokenRequest struct {
@@ -25,5 +25,5 @@ type RefreshTokenRequest struct {
 type UserResponse struct {
 	ID    int64  `json:"id"`
 	Email string `json:"email"`
-	Name  string `json:"name"`
+	Username string `json:"username"`
 }

@@ -1,6 +1,6 @@
 -- name: CreateUser :one
 INSERT INTO users (
-  email, password, name
+  email, password, username
 ) VALUES (
   $1, $2, $3
 )
@@ -11,7 +11,7 @@ UPDATE users
 SET
     email = COALESCE($2, email),
     password = COALESCE($3, password),
-    name = COALESCE($4, name),
+    username = COALESCE($4, username),
     updated_at = NOW()
 WHERE id = $1;
 

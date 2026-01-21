@@ -40,7 +40,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (*database.
 		return nil, nil, app.ErrUnauthorized
 	}
 
-	tokens, err := s.tokenService.GenerateTokens(user.ID, user.Email)
+	tokens, err := s.tokenService.GenerateTokens(user.ID, user.Username)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -48,7 +48,7 @@ func (s *Service) Login(ctx context.Context, email, password string) (*database.
 	return user, tokens, nil
 }
 
-func (s *Service) Register(ctx context.Context, email, password, name string) (*database.User, *security.Tokens, error) {
+func (s *Service) Register(ctx context.Context, email, password, username string) (*database.User, *security.Tokens, error) {
 	hashedPassword, err := s.hasher.Hash(password)
 	if err != nil {
 		return nil, nil, fmt.Errorf("hash password: %w", err)
@@ -57,7 +57,7 @@ func (s *Service) Register(ctx context.Context, email, password, name string) (*
 	user, err := s.repo.CreateUser(ctx, &database.CreateUserParams{
 		Email:    email,
 		Password: hashedPassword,
-		Name:     name,
+		Username: username,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -67,7 +67,7 @@ func (s *Service) Register(ctx context.Context, email, password, name string) (*
 		return nil, nil, fmt.Errorf("create user: %w", err)
 	}
 
-	tokens, err := s.tokenService.GenerateTokens(user.ID, user.Email)
+	tokens, err := s.tokenService.GenerateTokens(user.ID, user.Username)
 	if err != nil {
 		return nil, nil, fmt.Errorf("generate tokens: %w", err)
 	}

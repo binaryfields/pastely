@@ -11,8 +11,8 @@ import (
 )
 
 type Claims struct {
-	UserID int64  `json:"user_id"`
-	Email  string `json:"email"`
+	UserID   int64  `json:"user_id"`
+	Username string `json:"username"`
 	jwt.RegisteredClaims
 }
 
@@ -23,7 +23,7 @@ type Tokens struct {
 }
 
 type TokenService interface {
-	GenerateTokens(userID int64, email string) (*Tokens, error)
+	GenerateTokens(userID int64, username string) (*Tokens, error)
 
 	RefreshToken(refreshToken string) (*Tokens, error)
 
@@ -52,13 +52,13 @@ func NewJWTService(clk clock.Clock, issuer, secret string, accessExpiry, refresh
 	}
 }
 
-func (s *JWTService) GenerateTokens(userID int64, email string) (*Tokens, error) {
-	accessToken, err := s.generateToken(userID, email, s.accessExpiry)
+func (s *JWTService) GenerateTokens(userID int64, username string) (*Tokens, error) {
+	accessToken, err := s.generateToken(userID, username, s.accessExpiry)
 	if err != nil {
 		return nil, fmt.Errorf("generate access token: %w", err)
 	}
 
-	refreshToken, err := s.generateToken(userID, email, s.refreshExpiry)
+	refreshToken, err := s.generateToken(userID, username, s.refreshExpiry)
 	if err != nil {
 		return nil, fmt.Errorf("generate refresh token: %w", err)
 	}
@@ -76,7 +76,7 @@ func (s *JWTService) RefreshToken(refreshToken string) (*Tokens, error) {
 		return nil, err
 	}
 
-	return s.GenerateTokens(claims.UserID, claims.Email)
+	return s.GenerateTokens(claims.UserID, claims.Username)
 }
 
 func (s *JWTService) ValidateToken(tokenString string) (*Claims, error) {
@@ -99,11 +99,11 @@ func (s *JWTService) ValidateToken(tokenString string) (*Claims, error) {
 	return claims, nil
 }
 
-func (s *JWTService) generateToken(userID int64, email string, expiry time.Duration) (string, error) {
+func (s *JWTService) generateToken(userID int64, username string, expiry time.Duration) (string, error) {
 	now := s.clock.Now()
 	claims := &Claims{
-		UserID: userID,
-		Email:  email,
+		UserID:   userID,
+		Username: username,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    s.issuer,
 			IssuedAt:  jwt.NewNumericDate(now),

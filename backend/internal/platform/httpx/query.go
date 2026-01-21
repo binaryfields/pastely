@@ -2,8 +2,29 @@ package httpx
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 )
+
+type SortParams struct {
+	SortBy    string
+	SortOrder string
+}
+
+func ParseSort(r *http.Request, allowedColumns []string, defaultSort, defaultOrder string) SortParams {
+	sortBy := r.URL.Query().Get("sort_by")
+	sortOrder := r.URL.Query().Get("sort_order")
+
+	if !slices.Contains(allowedColumns, sortBy) {
+		sortBy = defaultSort
+	}
+
+	if sortOrder != "asc" && sortOrder != "desc" {
+		sortOrder = defaultOrder
+	}
+
+	return SortParams{SortBy: sortBy, SortOrder: sortOrder}
+}
 
 func ParseIntQuery(r *http.Request, key string, defaultValue int) int {
 	valueStr := r.URL.Query().Get(key)

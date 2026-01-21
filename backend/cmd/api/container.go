@@ -12,11 +12,12 @@ import (
 )
 
 type Container struct {
-	Config         *config.Config
-	DB             *database.DB
-	AuthMiddleware middleware.Middleware
-	AuthService    *auth.Service
-	SnippetService *snippet.Service
+	Config                 *config.Config
+	DB                     *database.DB
+	AuthMiddleware         middleware.Middleware
+	OptionalAuthMiddleware middleware.Middleware
+	AuthService            *auth.Service
+	SnippetService         *snippet.Service
 }
 
 func MustNew(cfg *config.Config, db *database.DB) *Container {
@@ -27,14 +28,16 @@ func MustNew(cfg *config.Config, db *database.DB) *Container {
 	hasher := security.NewBcryptHasher()
 	authSvc := auth.NewService(jwtSvc, hasher, db)
 	authMW := auth.Middleware(jwtSvc)
+	optionalAuthMW := auth.OptionalMiddleware(jwtSvc)
 
 	snippetSvc := snippet.NewService(db, clk, idGen)
 
 	return &Container{
-		Config:         cfg,
-		DB:             db,
-		AuthMiddleware: authMW,
-		AuthService:    authSvc,
-		SnippetService: snippetSvc,
+		Config:                 cfg,
+		DB:                     db,
+		AuthMiddleware:         authMW,
+		OptionalAuthMiddleware: optionalAuthMW,
+		AuthService:            authSvc,
+		SnippetService:         snippetSvc,
 	}
 }

@@ -11,27 +11,27 @@ import (
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
-  email, password, name
+  email, password, username
 ) VALUES (
   $1, $2, $3
 )
-RETURNING id, email, password, name, created_at, updated_at
+RETURNING id, email, password, username, created_at, updated_at
 `
 
 type CreateUserParams struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
-	Name     string `json:"name"`
+	Username string `json:"username"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg *CreateUserParams) (*User, error) {
-	row := q.db.QueryRowContext(ctx, createUser, arg.Email, arg.Password, arg.Name)
+	row := q.db.QueryRowContext(ctx, createUser, arg.Email, arg.Password, arg.Username)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.Password,
-		&i.Name,
+		&i.Username,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -52,7 +52,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) (int64, error) {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password, name, created_at, updated_at FROM users
+SELECT id, email, password, username, created_at, updated_at FROM users
 WHERE email = $1 LIMIT 1
 `
 
@@ -63,7 +63,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (*User, erro
 		&i.ID,
 		&i.Email,
 		&i.Password,
-		&i.Name,
+		&i.Username,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -71,7 +71,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (*User, erro
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password, name, created_at, updated_at FROM users
+SELECT id, email, password, username, created_at, updated_at FROM users
 WHERE id = $1 LIMIT 1
 `
 
@@ -82,7 +82,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (*User, error) {
 		&i.ID,
 		&i.Email,
 		&i.Password,
-		&i.Name,
+		&i.Username,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -94,7 +94,7 @@ UPDATE users
 SET
     email = COALESCE($2, email),
     password = COALESCE($3, password),
-    name = COALESCE($4, name),
+    username = COALESCE($4, username),
     updated_at = NOW()
 WHERE id = $1
 `
@@ -103,7 +103,7 @@ type UpdateUserParams struct {
 	ID       int64  `json:"id"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
-	Name     string `json:"name"`
+	Username string `json:"username"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg *UpdateUserParams) (int64, error) {
@@ -111,7 +111,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg *UpdateUserParams) (int64,
 		arg.ID,
 		arg.Email,
 		arg.Password,
-		arg.Name,
+		arg.Username,
 	)
 	if err != nil {
 		return 0, err

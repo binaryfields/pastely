@@ -2,9 +2,12 @@
 -- +goose StatementBegin
 CREATE TABLE IF NOT EXISTS snippets (
     id VARCHAR(22) PRIMARY KEY,
+    user_id BIGINT NOT NULL,
     title VARCHAR(100) NOT NULL,
     content TEXT NOT NULL,
-    user_id BIGINT NOT NULL,
+    language VARCHAR(50) NOT NULL DEFAULT 'plaintext',
+    size INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0,
     expires_at TIMESTAMP NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -13,16 +16,12 @@ CREATE INDEX idx_snippets_user_id ON snippets (user_id);
 
 CREATE INDEX idx_snippets_expires_at ON snippets (expires_at);
 
-CREATE INDEX idx_snippets_created_at ON snippets (created_at);
-
 -- +goose StatementEnd
 -- +goose Down
 -- +goose StatementBegin
 DROP INDEX IF EXISTS idx_snippets_user_id;
 
 DROP INDEX IF EXISTS idx_snippets_expires_at;
-
-DROP INDEX IF EXISTS idx_snippets_created_at;
 
 DROP TABLE IF EXISTS snippets;
 

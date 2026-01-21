@@ -7,15 +7,30 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
-const countSnippets = `-- name: CountSnippets :one
-SELECT COUNT(*) FROM snippets
+const countSnippetLikes = `-- name: CountSnippetLikes :one
+SELECT COUNT(*) FROM snippet_likes WHERE snippet_id = $1
 `
 
-func (q *Queries) CountSnippets(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countSnippets)
+func (q *Queries) CountSnippetLikes(ctx context.Context, snippetID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSnippetLikes, snippetID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countSnippets = `-- name: CountSnippets :one
+SELECT COUNT(*)
+FROM snippets s
+JOIN users u ON s.user_id = u.id
+WHERE ($1::text = '' OR u.username = $1)
+`
+
+func (q *Queries) CountSnippets(ctx context.Context, username string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSnippets, username)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -35,33 +50,40 @@ func (q *Queries) CountSnippetsByUser(ctx context.Context, userID int64) (int64,
 }
 
 const createSnippet = `-- name: CreateSnippet :one
-INSERT INTO snippets (id, title, content, user_id, expires_at)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, title, content, user_id, expires_at, created_at
+INSERT INTO snippets (id, user_id, title, content, language, size, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, user_id, title, content, language, size, views, expires_at, created_at
 `
 
 type CreateSnippetParams struct {
 	ID        string    `json:"id"`
+	UserID    int64     `json:"user_id"`
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
-	UserID    int64     `json:"user_id"`
+	Language  string    `json:"language"`
+	Size      int32     `json:"size"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
 func (q *Queries) CreateSnippet(ctx context.Context, arg *CreateSnippetParams) (*Snippet, error) {
 	row := q.db.QueryRowContext(ctx, createSnippet,
 		arg.ID,
+		arg.UserID,
 		arg.Title,
 		arg.Content,
-		arg.UserID,
+		arg.Language,
+		arg.Size,
 		arg.ExpiresAt,
 	)
 	var i Snippet
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.Title,
 		&i.Content,
-		&i.UserID,
+		&i.Language,
+		&i.Size,
+		&i.Views,
 		&i.ExpiresAt,
 		&i.CreatedAt,
 	)
@@ -94,7 +116,7 @@ func (q *Queries) DeleteSnippet(ctx context.Context, id string) (int64, error) {
 }
 
 const getSnippetByID = `-- name: GetSnippetByID :one
-SELECT id, title, content, user_id, expires_at, created_at
+SELECT id, user_id, title, content, language, size, views, expires_at, created_at
 FROM snippets
 WHERE id = $1
 `
@@ -104,43 +126,164 @@ func (q *Queries) GetSnippetByID(ctx context.Context, id string) (*Snippet, erro
 	var i Snippet
 	err := row.Scan(
 		&i.ID,
+		&i.UserID,
 		&i.Title,
 		&i.Content,
-		&i.UserID,
+		&i.Language,
+		&i.Size,
+		&i.Views,
 		&i.ExpiresAt,
 		&i.CreatedAt,
 	)
 	return &i, err
 }
 
+const getSnippetWithAuthor = `-- name: GetSnippetWithAuthor :one
+SELECT s.id, s.user_id, s.title, s.content, s.language, s.size, s.views, s.expires_at, s.created_at, u.username
+FROM snippets s
+JOIN users u ON s.user_id = u.id
+WHERE s.id = $1
+`
+
+type GetSnippetWithAuthorRow struct {
+	ID        string       `json:"id"`
+	UserID    int64        `json:"user_id"`
+	Title     string       `json:"title"`
+	Content   string       `json:"content"`
+	Language  string       `json:"language"`
+	Size      int32        `json:"size"`
+	Views     int32        `json:"views"`
+	ExpiresAt time.Time    `json:"expires_at"`
+	CreatedAt sql.NullTime `json:"created_at"`
+	Username  string       `json:"username"`
+}
+
+func (q *Queries) GetSnippetWithAuthor(ctx context.Context, id string) (*GetSnippetWithAuthorRow, error) {
+	row := q.db.QueryRowContext(ctx, getSnippetWithAuthor, id)
+	var i GetSnippetWithAuthorRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Title,
+		&i.Content,
+		&i.Language,
+		&i.Size,
+		&i.Views,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.Username,
+	)
+	return &i, err
+}
+
+const hasUserLikedSnippet = `-- name: HasUserLikedSnippet :one
+SELECT EXISTS(
+    SELECT 1 FROM snippet_likes WHERE snippet_id = $1 AND user_id = $2
+) AS liked
+`
+
+type HasUserLikedSnippetParams struct {
+	SnippetID string `json:"snippet_id"`
+	UserID    int64  `json:"user_id"`
+}
+
+func (q *Queries) HasUserLikedSnippet(ctx context.Context, arg *HasUserLikedSnippetParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasUserLikedSnippet, arg.SnippetID, arg.UserID)
+	var liked bool
+	err := row.Scan(&liked)
+	return liked, err
+}
+
+const incrementSnippetViews = `-- name: IncrementSnippetViews :execrows
+UPDATE snippets SET views = views + 1 WHERE id = $1
+`
+
+func (q *Queries) IncrementSnippetViews(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, incrementSnippetViews, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const likeSnippet = `-- name: LikeSnippet :exec
+INSERT INTO snippet_likes (snippet_id, user_id)
+VALUES ($1, $2)
+ON CONFLICT DO NOTHING
+`
+
+type LikeSnippetParams struct {
+	SnippetID string `json:"snippet_id"`
+	UserID    int64  `json:"user_id"`
+}
+
+func (q *Queries) LikeSnippet(ctx context.Context, arg *LikeSnippetParams) error {
+	_, err := q.db.ExecContext(ctx, likeSnippet, arg.SnippetID, arg.UserID)
+	return err
+}
+
 const listSnippets = `-- name: ListSnippets :many
-SELECT id, title, content, user_id, expires_at, created_at
-FROM snippets
-ORDER BY created_at DESC
+SELECT s.id, s.user_id, s.title, LEFT(s.content, 256) AS content, s.language, s.size, s.views, s.expires_at, s.created_at, u.username
+FROM snippets s
+JOIN users u ON s.user_id = u.id
+WHERE ($3::text = '' OR u.username = $3)
+ORDER BY
+  CASE WHEN $4::text = 'created_at' AND $5::text = 'asc'  THEN s.created_at END ASC,
+  CASE WHEN $4::text = 'created_at' AND $5::text = 'desc' THEN s.created_at END DESC,
+  CASE WHEN $4::text = 'views' AND $5::text = 'asc'  THEN s.views END ASC,
+  CASE WHEN $4::text = 'views' AND $5::text = 'desc' THEN s.views END DESC,
+  CASE WHEN $4::text = 'title' AND $5::text = 'asc'  THEN LOWER(s.title) END ASC,
+  CASE WHEN $4::text = 'title' AND $5::text = 'desc' THEN LOWER(s.title) END DESC
 LIMIT $1 OFFSET $2
 `
 
 type ListSnippetsParams struct {
-	Limit  int32 `json:"limit"`
-	Offset int32 `json:"offset"`
+	Limit     int32  `json:"limit"`
+	Offset    int32  `json:"offset"`
+	Username  string `json:"username"`
+	SortBy    string `json:"sort_by"`
+	SortOrder string `json:"sort_order"`
 }
 
-func (q *Queries) ListSnippets(ctx context.Context, arg *ListSnippetsParams) ([]*Snippet, error) {
-	rows, err := q.db.QueryContext(ctx, listSnippets, arg.Limit, arg.Offset)
+type ListSnippetsRow struct {
+	ID        string       `json:"id"`
+	UserID    int64        `json:"user_id"`
+	Title     string       `json:"title"`
+	Content   string       `json:"content"`
+	Language  string       `json:"language"`
+	Size      int32        `json:"size"`
+	Views     int32        `json:"views"`
+	ExpiresAt time.Time    `json:"expires_at"`
+	CreatedAt sql.NullTime `json:"created_at"`
+	Username  string       `json:"username"`
+}
+
+func (q *Queries) ListSnippets(ctx context.Context, arg *ListSnippetsParams) ([]*ListSnippetsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSnippets,
+		arg.Limit,
+		arg.Offset,
+		arg.Username,
+		arg.SortBy,
+		arg.SortOrder,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []*Snippet{}
+	items := []*ListSnippetsRow{}
 	for rows.Next() {
-		var i Snippet
+		var i ListSnippetsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.UserID,
 			&i.Title,
 			&i.Content,
-			&i.UserID,
+			&i.Language,
+			&i.Size,
+			&i.Views,
 			&i.ExpiresAt,
 			&i.CreatedAt,
+			&i.Username,
 		); err != nil {
 			return nil, err
 		}
@@ -155,30 +298,50 @@ func (q *Queries) ListSnippets(ctx context.Context, arg *ListSnippetsParams) ([]
 	return items, nil
 }
 
+const unlikeSnippet = `-- name: UnlikeSnippet :execrows
+DELETE FROM snippet_likes WHERE snippet_id = $1 AND user_id = $2
+`
+
+type UnlikeSnippetParams struct {
+	SnippetID string `json:"snippet_id"`
+	UserID    int64  `json:"user_id"`
+}
+
+func (q *Queries) UnlikeSnippet(ctx context.Context, arg *UnlikeSnippetParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, unlikeSnippet, arg.SnippetID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateSnippet = `-- name: UpdateSnippet :execrows
 UPDATE snippets
 SET
-    title = COALESCE($2, title),
-    content = COALESCE($3, content),
-    user_id = COALESCE($4, user_id),
-    expires_at = COALESCE($5, expires_at)
+    user_id = COALESCE($2, user_id),
+    title = COALESCE($3, title),
+    content = COALESCE($4, content),
+    language = COALESCE($5, language),
+    expires_at = COALESCE($6, expires_at)
 WHERE id = $1
 `
 
 type UpdateSnippetParams struct {
 	ID        string    `json:"id"`
+	UserID    int64     `json:"user_id"`
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
-	UserID    int64     `json:"user_id"`
+	Language  string    `json:"language"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
 func (q *Queries) UpdateSnippet(ctx context.Context, arg *UpdateSnippetParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateSnippet,
 		arg.ID,
+		arg.UserID,
 		arg.Title,
 		arg.Content,
-		arg.UserID,
+		arg.Language,
 		arg.ExpiresAt,
 	)
 	if err != nil {

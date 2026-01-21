@@ -7,6 +7,7 @@ import (
 	"pastely/internal/app"
 	"pastely/internal/platform/clock"
 	"pastely/internal/platform/database"
+	"pastely/internal/platform/httpx"
 	"pastely/internal/platform/id"
 	"pastely/internal/platform/session"
 )
@@ -44,6 +45,8 @@ func (s *Service) CreateSnippet(ctx context.Context, data SnippetCreateInput, se
 		UserID:    session.UserID,
 		Title:     data.Title,
 		Content:   data.Content,
+		Language:  data.Language,
+		Size:      int32(len(data.Content)),
 		ExpiresAt: expiresAt,
 	})
 	if err != nil {
@@ -71,8 +74,8 @@ func (s *Service) DeleteSnippet(ctx context.Context, snippetID string, session *
 	return nil
 }
 
-func (s *Service) GetSnippet(ctx context.Context, snippetID string) (*database.Snippet, error) {
-	snippet, err := s.repo.GetSnippetByID(ctx, snippetID)
+func (s *Service) GetSnippet(ctx context.Context, snippetID string, userID *int64) (*SnippetDetail, error) {
+	snippet, err := s.repo.GetSnippetWithAuthor(ctx, snippetID)
 	if err != nil {
 		return nil, fmt.Errorf("get snippet: %w", app.MapNotFound(err))
 	}
@@ -81,25 +84,77 @@ func (s *Service) GetSnippet(ctx context.Context, snippetID string) (*database.S
 		return nil, fmt.Errorf("snippet %s has expired: %w", snippetID, app.ErrNotFound)
 	}
 
-	return snippet, nil
+	s.repo.IncrementSnippetViews(ctx, snippetID)
+
+	likeCount, _ := s.repo.CountSnippetLikes(ctx, snippetID)
+
+	var liked bool
+	if userID != nil {
+		liked, _ = s.repo.HasUserLikedSnippet(ctx, &database.HasUserLikedSnippetParams{
+			SnippetID: snippetID,
+			UserID:    *userID,
+		})
+	}
+
+	return &SnippetDetail{
+		Row:   snippet,
+		Likes: likeCount,
+		Liked: liked,
+	}, nil
 }
 
-func (s *Service) ListSnippets(ctx context.Context, page, pageSize int) (*app.Page[*database.Snippet], error) {
+func (s *Service) ToggleLike(ctx context.Context, snippetID string, userID int64) (bool, error) {
+	snippet, err := s.repo.GetSnippetByID(ctx, snippetID)
+	if err != nil {
+		return false, fmt.Errorf("toggle like: %w", app.MapNotFound(err))
+	}
+
+	if s.clock.Now().After(snippet.ExpiresAt) {
+		return false, fmt.Errorf("snippet %s has expired: %w", snippetID, app.ErrNotFound)
+	}
+
+	alreadyLiked, err := s.repo.HasUserLikedSnippet(ctx, &database.HasUserLikedSnippetParams{
+		SnippetID: snippetID,
+		UserID:    userID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("check like status: %w", err)
+	}
+
+	if alreadyLiked {
+		_, err = s.repo.UnlikeSnippet(ctx, &database.UnlikeSnippetParams{
+			SnippetID: snippetID,
+			UserID:    userID,
+		})
+		return false, err
+	}
+
+	err = s.repo.LikeSnippet(ctx, &database.LikeSnippetParams{
+		SnippetID: snippetID,
+		UserID:    userID,
+	})
+	return true, err
+}
+
+func (s *Service) ListSnippets(ctx context.Context, username string, page, pageSize int, sort httpx.SortParams) (*app.Page[*database.ListSnippetsRow], error) {
 	offset := (page - 1) * pageSize
 	snippets, err := s.repo.ListSnippets(ctx, &database.ListSnippetsParams{
-		Limit:  int32(pageSize),
-		Offset: int32(offset),
+		Limit:     int32(pageSize),
+		Offset:    int32(offset),
+		Username:  username,
+		SortBy:    sort.SortBy,
+		SortOrder: sort.SortOrder,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list snippets: %w", err)
 	}
 
-	totalCount, err := s.repo.CountSnippets(ctx)
+	totalCount, err := s.repo.CountSnippets(ctx, username)
 	if err != nil {
 		return nil, fmt.Errorf("count snippets: %w", err)
 	}
 
-	return &app.Page[*database.Snippet]{
+	return &app.Page[*database.ListSnippetsRow]{
 		Items:      snippets,
 		TotalCount: int(totalCount),
 		Page:       page,
