@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log/slog"
@@ -10,44 +11,70 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-type Config struct {
-	Host     string `yaml:"host"`
-	Port     int    `yaml:"port"`
-	User     string `yaml:"user"`
-	Password string `yaml:"password"`
-	Database string `yaml:"database"`
+type DB struct {
+	*Queries
+	conn *sql.DB
 }
 
-func Connect(config Config) (*sql.DB, error) {
-	url := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable",
-		config.User,
-		config.Password,
-		config.Host,
-		config.Port,
-		config.Database)
+func NewDB(conn *sql.DB) *DB {
+	return &DB{
+		Queries: New(conn),
+		conn:    conn,
+	}
+}
 
-	db, err := sql.Open("pgx", url)
+func Connect(connURL string) (*DB, error) {
+	conn, err := sql.Open("pgx", connURL)
 	if err != nil {
-		return nil, fmt.Errorf("connect database: %w", err)
+		return nil, fmt.Errorf("failed to open database: %w", err)
 	}
 
-	db.SetMaxOpenConns(25)
-	db.SetMaxIdleConns(25)
-	db.SetConnMaxLifetime(5 * time.Minute)
+	conn.SetMaxOpenConns(25)
+	conn.SetMaxIdleConns(25)
+	conn.SetConnMaxLifetime(5 * time.Minute)
+	conn.SetConnMaxIdleTime(5 * time.Minute)
 
-	if err := db.Ping(); err != nil {
-		return nil, fmt.Errorf("ping database: %w", err)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := conn.PingContext(ctx); err != nil {
+		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	return db, nil
+	return &DB{
+		Queries: New(conn),
+		conn:    conn,
+	}, nil
 }
 
-func MustConnect(config Config) *sql.DB {
-	db, err := Connect(config)
+func MustConnect(connURL string) *DB {
+	db, err := Connect(connURL)
 	if err != nil {
 		slog.Error("Failed to connect to database",
 			slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 	return db
+}
+
+func (db *DB) Close() error {
+	return db.conn.Close()
+}
+
+func (db *DB) ExecTx(ctx context.Context, fn func(*Queries) error) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+
+	q := New(tx)
+	err = fn(q)
+	if err != nil {
+		if rbErr := tx.Rollback(); rbErr != nil {
+			return fmt.Errorf("tx error: %v, rollback error: %v", err, rbErr)
+		}
+		return err
+	}
+
+	return tx.Commit()
 }

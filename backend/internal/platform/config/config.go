@@ -6,17 +6,44 @@ import (
 	"os"
 	"time"
 
-	"pastely/internal/feature/auth"
-	"pastely/internal/platform/database"
-	"pastely/internal/platform/httpx"
-
 	"gopkg.in/yaml.v3"
 )
 
+type ServerConfig struct {
+	Host    string        `yaml:"host"`
+	Port    int           `yaml:"port"`
+	Timeout time.Duration `yaml:"timeout"`
+}
+
+type DatabaseConfig struct {
+	Host     string `yaml:"host"`
+	Port     int    `yaml:"port"`
+	User     string `yaml:"user"`
+	Password string `yaml:"password"`
+	Database string `yaml:"database"`
+	SSLMode  string `yaml:"ssl_mode"`
+}
+
+func (c DatabaseConfig) ConnectionURL() string {
+	sslMode := c.SSLMode
+	if sslMode == "" {
+		sslMode = "disable"
+	}
+	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
+		c.User, c.Password, c.Host, c.Port, c.Database, sslMode)
+}
+
+type JWTConfig struct {
+	Issuer        string        `yaml:"issuer"`
+	Secret        string        `yaml:"secret"`
+	AccessExpiry  time.Duration `yaml:"access_expiry"`
+	RefreshExpiry time.Duration `yaml:"refresh_expiry"`
+}
+
 type Config struct {
-	Server   httpx.ServerConfig `yaml:"server"`
-	Database database.Config    `yaml:"database"`
-	Auth     auth.JWTConfig     `yaml:"auth"`
+	Server   ServerConfig   `yaml:"server"`
+	Database DatabaseConfig `yaml:"database"`
+	Auth     JWTConfig      `yaml:"auth"`
 }
 
 func Load(path string) (*Config, error) {

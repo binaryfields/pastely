@@ -1,25 +1,37 @@
 set dotenv-load
 
-build-api:
-	go build -o bin/pastely-api cmd/api/main.go
+build:
+	go build -o bin/api ./cmd/api
 
-dev-api:
-    go run cmd/api/main.go -config conf/dev.yaml
+run:
+	go run ./cmd/api -config conf/dev.yaml
 
 test:
 	go test -v ./...
 
-db-migrate:
-	goose -dir migrations postgres "user=pastely password=pastely dbname=pastely sslmode=disable" up
+clean:
+	rm -rf bin/
 
-dbtest-migrate:
-	goose -dir migrations postgres "user=pastely password=pastely dbname=pastelytest sslmode=disable" up
+fmt:
+	go fmt ./...
 
-swag-gen:
-    swag init -g cmd/api/main.go
+lint:
+	golangci-lint run
+
+migrate:
+	goose -dir sql/migrations postgres "user=pastely password=pastely dbname=pastely sslmode=disable" up
+
+test-migrate:
+	goose -dir sql/migrations postgres "user=pastely password=pastely dbname=pastelytest sslmode=disable" up
 
 sqlc-gen:
     sqlc generate
+
+sqlc-verify:
+	sqlc compile
+
+swag-gen:
+    swag init -g cmd/api/main.go
 
 test-login:
     xh post localhost:8000/auth/login email=admin@pastely.io password=secret

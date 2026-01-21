@@ -9,6 +9,7 @@ database:
   user: pastely
   password: pastely
   database: pastely
+  ssl_mode: disable # Options: disable, require, verify-ca, verify-full
 
 auth:
   issuer: "pastely"

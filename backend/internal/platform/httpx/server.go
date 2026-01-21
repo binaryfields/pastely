@@ -2,7 +2,6 @@ package httpx
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -12,22 +11,14 @@ import (
 	"time"
 )
 
-type ServerConfig struct {
-	Host    string        `yaml:"host"`
-	Port    int           `yaml:"port"`
-	Timeout time.Duration `yaml:"timeout"`
-}
-
 type Server struct {
-	config ServerConfig
 	server *http.Server
 }
 
-func NewServer(config ServerConfig, handler http.Handler) *Server {
+func NewServer(addr string, handler http.Handler) *Server {
 	return &Server{
-		config: config,
 		server: &http.Server{
-			Addr:         fmt.Sprintf("%s:%d", config.Host, config.Port),
+			Addr:         addr,
 			Handler:      handler,
 			ReadTimeout:  15 * time.Second,
 			WriteTimeout: 15 * time.Second,
