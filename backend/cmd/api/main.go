@@ -6,11 +6,14 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 
+	"pastely/internal/auth"
 	"pastely/internal/platform/config"
 	"pastely/internal/platform/database"
 	"pastely/internal/platform/httpx"
 	"pastely/internal/platform/httpx/middleware"
+	"pastely/internal/snippet"
 )
 
 func main() {
@@ -23,13 +26,14 @@ func main() {
 
 	cfg := config.MustLoad(*configPath)
 
-	db := database.MustConnect(cfg.Database.ConnectionURL())
-	defer db.Close()
+	pool := database.MustOpen(cfg.Database.ConnectionURL())
+	defer pool.Close()
 
-	container := MustNew(cfg, db)
+	container := MustNew(cfg, pool)
 
 	router := http.NewServeMux()
-	RegisterRoutes(router, container)
+	auth.RegisterRoutes(router, auth.NewHandler(container.AuthService))
+	snippet.RegisterRoutes(router, snippet.NewHandler(container.SnippetService))
 
 	wrappedRoutes := middleware.Chain(
 		middleware.CORS,
@@ -38,6 +42,7 @@ func main() {
 		middleware.Logger,
 		middleware.Recoverer,
 		middleware.Timeout(cfg.Server.Timeout),
+		authIdentify(container.AuthMiddleware),
 	)(router)
 
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
@@ -45,4 +50,17 @@ func main() {
 	defer server.Stop()
 
 	server.Start()
+}
+
+func authIdentify(authMW middleware.Middleware) middleware.Middleware {
+	return func(next http.Handler) http.Handler {
+		identified := authMW(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/v1/auth/") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			identified.ServeHTTP(w, r)
+		})
+	}
 }

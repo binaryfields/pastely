@@ -1,14 +1,57 @@
 version: "2"
+
+# Global type overrides: every feature agrees on how DB types map to Go.
+overrides:
+  go:
+    overrides:
+      - db_type: "uuid"
+        go_type: "github.com/google/uuid.UUID"
+      # timestamps map to time.Time (NOT NULL) or *time.Time (nullable). Without
+      # these overrides the pgx driver would emit pgtype.Timestamptz; the bare
+      # (unqualified) db_type is what matches under pgx. Both tz and non-tz
+      # variants are covered for consistency.
+      - db_type: "timestamptz"
+        go_type: "time.Time"
+      - db_type: "timestamptz"
+        nullable: true
+        go_type:
+          import: "time"
+          type: "Time"
+          pointer: true
+      - db_type: "timestamp"
+        go_type: "time.Time"
+      - db_type: "timestamp"
+        nullable: true
+        go_type:
+          import: "time"
+          type: "Time"
+          pointer: true
+
 sql:
+  # ── auth feature (users) ─────────────────────
   - engine: "postgresql"
-    queries: "sql/queries/"
-    schema: "sql/migrations/"
+    schema: "migrations"                       # shared: full schema
+    queries: "internal/auth/queries.sql"       # per-feature queries
     gen:
       go:
-        package: "database"
-        out: "internal/platform/database"
-        sql_package: "database/sql"
-        emit_empty_slices: true
-        emit_json_tags: true
+        package: "authdb"
+        out: "internal/auth/authdb"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
         emit_result_struct_pointers: true
         emit_params_struct_pointers: true
+        omit_unused_structs: true
+
+  # ── snippet feature (snippets, likes) ────────
+  - engine: "postgresql"
+    schema: "migrations"
+    queries: "internal/snippet/queries.sql"
+    gen:
+      go:
+        package: "snippetdb"
+        out: "internal/snippet/snippetdb"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_result_struct_pointers: true
+        emit_params_struct_pointers: true
+        omit_unused_structs: true

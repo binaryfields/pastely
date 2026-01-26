@@ -16,6 +16,7 @@ type ServerConfig struct {
 }
 
 type DatabaseConfig struct {
+	URL      string `yaml:"url"`
 	Host     string `yaml:"host"`
 	Port     int    `yaml:"port"`
 	User     string `yaml:"user"`
@@ -25,6 +26,9 @@ type DatabaseConfig struct {
 }
 
 func (c DatabaseConfig) ConnectionURL() string {
+	if c.URL != "" {
+		return c.URL
+	}
 	sslMode := c.SSLMode
 	if sslMode == "" {
 		sslMode = "disable"
@@ -59,6 +63,8 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("failed to unmarshal config file: %w", err)
 	}
 
+	config.applyEnvOverrides()
+
 	if err := config.validate(); err != nil {
 		return nil, fmt.Errorf("configuration validation failed: %v", err)
 	}
@@ -75,6 +81,15 @@ func MustLoad(path string) *Config {
 		os.Exit(1)
 	}
 	return config
+}
+
+func (c *Config) applyEnvOverrides() {
+	if v := os.Getenv("DATABASE_URL"); v != "" {
+		c.Database.URL = v
+	}
+	if v := os.Getenv("PASTELY_JWT_SECRET"); v != "" {
+		c.Auth.Secret = v
+	}
 }
 
 func (c *Config) setDefaults() {
@@ -113,20 +128,22 @@ func (c *Config) validate() error {
 	if c.Server.Timeout < 0 {
 		return fmt.Errorf("server timeout cannot be negative")
 	}
-	if c.Database.Host == "" {
-		return fmt.Errorf("database host cannot be empty")
-	}
-	if c.Database.Port < 0 || c.Database.Port > 65535 {
-		return fmt.Errorf("database port must be between 0 and 65535")
-	}
-	if c.Database.User == "" {
-		return fmt.Errorf("database user cannot be empty")
-	}
-	if c.Database.Password == "" {
-		return fmt.Errorf("database password cannot be empty")
-	}
-	if c.Database.Database == "" {
-		return fmt.Errorf("database name cannot be empty")
+	if c.Database.URL == "" {
+		if c.Database.Host == "" {
+			return fmt.Errorf("database host cannot be empty")
+		}
+		if c.Database.Port < 0 || c.Database.Port > 65535 {
+			return fmt.Errorf("database port must be between 0 and 65535")
+		}
+		if c.Database.User == "" {
+			return fmt.Errorf("database user cannot be empty")
+		}
+		if c.Database.Password == "" {
+			return fmt.Errorf("database password cannot be empty")
+		}
+		if c.Database.Database == "" {
+			return fmt.Errorf("database name cannot be empty")
+		}
 	}
 	if c.Auth.Secret == "" {
 		return fmt.Errorf("Auth secret cannot be empty")

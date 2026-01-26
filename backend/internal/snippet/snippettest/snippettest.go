@@ -1,15 +1,15 @@
-package snippet
+package snippettest
 
 import (
 	"fmt"
 	"time"
 
-	"pastely/internal/platform/database"
+	"pastely/internal/snippet"
 )
 
-func CreateTestSnippet(id string, title string, content string, userID int64) *database.Snippet {
+func New(id, title, content string, userID int64) *snippet.Snippet {
 	now := time.Now()
-	return &database.Snippet{
+	return &snippet.Snippet{
 		ID:        id,
 		Title:     title,
 		Content:   content,
@@ -18,10 +18,10 @@ func CreateTestSnippet(id string, title string, content string, userID int64) *d
 	}
 }
 
-func CreateTestSnippets(count int) []*database.Snippet {
-	snippets := make([]*database.Snippet, count)
+func NewMany(count int) []*snippet.Snippet {
+	snippets := make([]*snippet.Snippet, count)
 	for i := range count {
-		snippets[i] = CreateTestSnippet(
+		snippets[i] = New(
 			fmt.Sprintf("test-id-%d", i),
 			fmt.Sprintf("Test Title %d", i),
 			fmt.Sprintf("Test Content %d", i),

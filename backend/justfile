@@ -19,10 +19,10 @@ lint:
 	golangci-lint run
 
 migrate:
-	goose -dir sql/migrations postgres "user=pastely password=pastely dbname=pastely sslmode=disable" up
+	goose -dir migrations postgres "user=pastely password=pastely dbname=pastely sslmode=disable" up
 
 test-migrate:
-	goose -dir sql/migrations postgres "user=pastely password=pastely dbname=pastelytest sslmode=disable" up
+	goose -dir migrations postgres "user=pastely password=pastely dbname=pastelytest sslmode=disable" up
 
 sqlc-gen:
     sqlc generate

@@ -1,4 +1,4 @@
-package security
+package password
 
 import (
 	"fmt"
@@ -6,7 +6,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-type PasswordHasher interface {
+type Hasher interface {
 	Hash(password string) (string, error)
 
 	Verify(hashedPassword, password string) error

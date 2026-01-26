@@ -5,24 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	"pastely/internal/app"
-	"pastely/internal/platform/database"
-	"pastely/internal/platform/security"
-
-	"github.com/jackc/pgx/v5/pgconn"
-)
-
-const (
-	uniqueViolationCode = "23505"
+	"pastely/internal/platform/authctx"
+	"pastely/internal/platform/password"
+	"pastely/internal/platform/token"
 )
 
 type Service struct {
-	tokenService security.TokenService
-	hasher       security.PasswordHasher
+	tokenService token.Service
+	hasher       password.Hasher
 	repo         Repository
 }
 
-func NewService(tokenService security.TokenService, hasher security.PasswordHasher, repo Repository) *Service {
+func NewService(tokenService token.Service, hasher password.Hasher, repo Repository) *Service {
 	return &Service{
 		tokenService: tokenService,
 		hasher:       hasher,
@@ -30,14 +24,17 @@ func NewService(tokenService security.TokenService, hasher security.PasswordHash
 	}
 }
 
-func (s *Service) Login(ctx context.Context, email, password string) (*database.User, *security.Tokens, error) {
-	user, err := s.repo.GetUserByEmail(ctx, email)
+func (s *Service) Login(ctx context.Context, email, password string) (*User, *token.Tokens, error) {
+	user, err := s.repo.ByEmail(ctx, email)
 	if err != nil {
-		return nil, nil, app.ErrUnauthorized
+		if errors.Is(err, ErrUserNotFound) {
+			return nil, nil, ErrInvalidCredentials
+		}
+		return nil, nil, err
 	}
 
-	if err := s.hasher.Verify(user.Password, password); err != nil {
-		return nil, nil, app.ErrUnauthorized
+	if err := s.hasher.Verify(user.PasswordHash, password); err != nil {
+		return nil, nil, ErrInvalidCredentials
 	}
 
 	tokens, err := s.tokenService.GenerateTokens(user.ID, user.Username)
@@ -48,23 +45,19 @@ func (s *Service) Login(ctx context.Context, email, password string) (*database.
 	return user, tokens, nil
 }
 
-func (s *Service) Register(ctx context.Context, email, password, username string) (*database.User, *security.Tokens, error) {
+func (s *Service) Register(ctx context.Context, email, password, username string) (*User, *token.Tokens, error) {
 	hashedPassword, err := s.hasher.Hash(password)
 	if err != nil {
 		return nil, nil, fmt.Errorf("hash password: %w", err)
 	}
 
-	user, err := s.repo.CreateUser(ctx, &database.CreateUserParams{
-		Email:    email,
-		Password: hashedPassword,
-		Username: username,
+	user, err := s.repo.Create(ctx, &User{
+		Email:        email,
+		Username:     username,
+		PasswordHash: hashedPassword,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolationCode {
-			return nil, nil, app.ErrDuplicateEmail
-		}
-		return nil, nil, fmt.Errorf("create user: %w", err)
+		return nil, nil, err
 	}
 
 	tokens, err := s.tokenService.GenerateTokens(user.ID, user.Username)
@@ -75,9 +68,12 @@ func (s *Service) Register(ctx context.Context, email, password, username string
 	return user, tokens, nil
 }
 
-func (s *Service) RefreshToken(ctx context.Context, refreshToken string) (*security.Tokens, error) {
+func (s *Service) RefreshToken(ctx context.Context, refreshToken string) (*token.Tokens, error) {
 	newTokens, err := s.tokenService.RefreshToken(refreshToken)
 	if err != nil {
+		if errors.Is(err, token.ErrInvalidToken) {
+			return nil, authctx.ErrUnauthenticated
+		}
 		return nil, fmt.Errorf("refresh token: %w", err)
 	}
 

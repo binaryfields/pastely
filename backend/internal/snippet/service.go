@@ -4,15 +4,18 @@ import (
 	"context"
 	"fmt"
 
-	"pastely/internal/app"
+	"pastely/internal/platform/authctx"
 	"pastely/internal/platform/clock"
-	"pastely/internal/platform/database"
-	"pastely/internal/platform/httpx"
 	"pastely/internal/platform/id"
-	"pastely/internal/platform/session"
+	"pastely/internal/platform/page"
 )
 
-const MaxSnippetsPerUser = 1000
+const (
+	MaxSnippetsPerUser = 1000
+
+	defaultPageSize = 20
+	maxPageSize     = 100
+)
 
 type Service struct {
 	repo  Repository
@@ -28,157 +31,150 @@ func NewService(repo Repository, clock clock.Clock, idGen id.Generator) *Service
 	}
 }
 
-func (s *Service) CreateSnippet(ctx context.Context, data SnippetCreateInput, session *session.Session) (*database.Snippet, error) {
+func (s *Service) CreateSnippet(ctx context.Context, data CreateSnippetInput) (*SnippetDetail, error) {
+	p, err := authctx.Require(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.checkSnippetLimit(ctx, p.UserID); err != nil {
+		return nil, err
+	}
+
 	snippetID, err := s.idGen.Generate()
 	if err != nil {
 		return nil, fmt.Errorf("generate snippet ID: %w", err)
 	}
 
-	expiresAt := s.clock.Now().AddDate(0, 0, data.ExpiresAt)
-
-	if err := s.checkSnippetLimit(ctx, session.UserID); err != nil {
-		return nil, err
-	}
-
-	created, err := s.repo.CreateSnippet(ctx, &database.CreateSnippetParams{
+	_, err = s.repo.Create(ctx, &Snippet{
 		ID:        snippetID,
-		UserID:    session.UserID,
+		UserID:    p.UserID,
 		Title:     data.Title,
 		Content:   data.Content,
 		Language:  data.Language,
 		Size:      int32(len(data.Content)),
-		ExpiresAt: expiresAt,
+		ExpiresAt: s.clock.Now().AddDate(0, 0, data.ExpiresAt),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("create snippet: %w", err)
+		return nil, err
 	}
 
-	return created, nil
+	view, err := s.repo.ByIDWithAuthor(ctx, snippetID)
+	if err != nil {
+		return nil, err
+	}
+	return &SnippetDetail{View: view}, nil
 }
 
-func (s *Service) DeleteSnippet(ctx context.Context, snippetID string, session *session.Session) error {
-	snippet, err := s.repo.GetSnippetByID(ctx, snippetID)
+func (s *Service) DeleteSnippet(ctx context.Context, snippetID string) error {
+	p, err := authctx.Require(ctx)
 	if err != nil {
-		return fmt.Errorf("delete snippet: %w", app.MapNotFound(err))
+		return err
 	}
 
-	if snippet.UserID != session.UserID {
-		return fmt.Errorf("delete snippet: %w", app.ErrForbidden)
-	}
-
-	_, err = s.repo.DeleteSnippet(ctx, snippetID)
+	snippet, err := s.repo.ByID(ctx, snippetID)
 	if err != nil {
-		return fmt.Errorf("delete snippet: %w", err)
+		return err
 	}
 
-	return nil
+	if snippet.UserID != p.UserID {
+		return ErrForbidden
+	}
+
+	return s.repo.Delete(ctx, snippetID)
 }
 
-func (s *Service) GetSnippet(ctx context.Context, snippetID string, userID *int64) (*SnippetDetail, error) {
-	snippet, err := s.repo.GetSnippetWithAuthor(ctx, snippetID)
+func (s *Service) ToggleLike(ctx context.Context, snippetID string) (bool, error) {
+	p, err := authctx.Require(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("get snippet: %w", app.MapNotFound(err))
+		return false, err
+	}
+
+	snippet, err := s.repo.ByID(ctx, snippetID)
+	if err != nil {
+		return false, err
 	}
 
 	if s.clock.Now().After(snippet.ExpiresAt) {
-		return nil, fmt.Errorf("snippet %s has expired: %w", snippetID, app.ErrNotFound)
+		return false, ErrNotFound
 	}
 
-	s.repo.IncrementSnippetViews(ctx, snippetID)
-
-	likeCount, _ := s.repo.CountSnippetLikes(ctx, snippetID)
-
-	var liked bool
-	if userID != nil {
-		liked, _ = s.repo.HasUserLikedSnippet(ctx, &database.HasUserLikedSnippetParams{
-			SnippetID: snippetID,
-			UserID:    *userID,
-		})
-	}
-
-	return &SnippetDetail{
-		Row:   snippet,
-		Likes: likeCount,
-		Liked: liked,
-	}, nil
-}
-
-func (s *Service) ToggleLike(ctx context.Context, snippetID string, userID int64) (bool, error) {
-	snippet, err := s.repo.GetSnippetByID(ctx, snippetID)
-	if err != nil {
-		return false, fmt.Errorf("toggle like: %w", app.MapNotFound(err))
-	}
-
-	if s.clock.Now().After(snippet.ExpiresAt) {
-		return false, fmt.Errorf("snippet %s has expired: %w", snippetID, app.ErrNotFound)
-	}
-
-	alreadyLiked, err := s.repo.HasUserLikedSnippet(ctx, &database.HasUserLikedSnippetParams{
-		SnippetID: snippetID,
-		UserID:    userID,
-	})
+	liked, err := s.repo.HasLiked(ctx, snippetID, p.UserID)
 	if err != nil {
 		return false, fmt.Errorf("check like status: %w", err)
 	}
 
-	if alreadyLiked {
-		_, err = s.repo.UnlikeSnippet(ctx, &database.UnlikeSnippetParams{
-			SnippetID: snippetID,
-			UserID:    userID,
-		})
-		return false, err
+	if liked {
+		return false, s.repo.Unlike(ctx, snippetID, p.UserID)
 	}
-
-	err = s.repo.LikeSnippet(ctx, &database.LikeSnippetParams{
-		SnippetID: snippetID,
-		UserID:    userID,
-	})
-	return true, err
-}
-
-func (s *Service) ListSnippets(ctx context.Context, username string, page, pageSize int, sort httpx.SortParams) (*app.Page[*database.ListSnippetsRow], error) {
-	offset := (page - 1) * pageSize
-	snippets, err := s.repo.ListSnippets(ctx, &database.ListSnippetsParams{
-		Limit:     int32(pageSize),
-		Offset:    int32(offset),
-		Username:  username,
-		SortBy:    sort.SortBy,
-		SortOrder: sort.SortOrder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list snippets: %w", err)
-	}
-
-	totalCount, err := s.repo.CountSnippets(ctx, username)
-	if err != nil {
-		return nil, fmt.Errorf("count snippets: %w", err)
-	}
-
-	return &app.Page[*database.ListSnippetsRow]{
-		Items:      snippets,
-		TotalCount: int(totalCount),
-		Page:       page,
-		PageSize:   pageSize,
-	}, nil
+	return true, s.repo.Like(ctx, snippetID, p.UserID)
 }
 
 func (s *Service) CleanupExpired(ctx context.Context) (int, error) {
-	count, err := s.repo.DeleteExpiredSnippets(ctx)
+	count, err := s.repo.DeleteExpired(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("cleanup expired snippets: %w", err)
 	}
 	return int(count), nil
 }
 
+func (s *Service) GetSnippet(ctx context.Context, snippetID string) (*SnippetDetail, error) {
+	view, err := s.repo.ByIDWithAuthor(ctx, snippetID)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.clock.Now().After(view.ExpiresAt) {
+		return nil, ErrNotFound
+	}
+
+	s.repo.IncrementViews(ctx, snippetID)
+
+	likeCount, _ := s.repo.CountLikes(ctx, snippetID)
+
+	var liked bool
+	if p, ok := authctx.FromContext(ctx); ok {
+		liked, _ = s.repo.HasLiked(ctx, snippetID, p.UserID)
+	}
+
+	return &SnippetDetail{View: view, Likes: likeCount, Liked: liked}, nil
+}
+
+func (s *Service) ListSnippets(ctx context.Context, username string, params page.Params, sort page.Sort) (*page.Page[*SnippetWithAuthor], error) {
+	params = params.Normalize(defaultPageSize, maxPageSize)
+	sort = sort.Normalize(snippetSortFields, "created_at")
+
+	items, err := s.repo.List(ctx, ListParams{
+		Username:  username,
+		Limit:     params.Limit(),
+		Offset:    params.Offset(),
+		SortBy:    sort.Field,
+		SortOrder: sort.Order(),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	total, err := s.repo.Count(ctx, username)
+	if err != nil {
+		return nil, err
+	}
+
+	return &page.Page[*SnippetWithAuthor]{
+		Items:  items,
+		Total:  total,
+		Params: params,
+	}, nil
+}
+
 func (s *Service) checkSnippetLimit(ctx context.Context, userID int64) error {
-	count, err := s.repo.CountSnippetsByUser(ctx, userID)
+	count, err := s.repo.CountByUser(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("check user snippet count: %w", err)
 	}
 
 	if count >= MaxSnippetsPerUser {
-		return fmt.Errorf("user %d has reached the maximum snippet limit (%d): %w",
-			userID, MaxSnippetsPerUser, app.ErrResourceLimitExceeded)
+		return ErrLimitExceeded
 	}
 
 	return nil

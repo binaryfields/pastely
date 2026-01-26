@@ -1,0 +1,47 @@
+# golangci-lint configuration (schema v2).
+#
+# The depguard rules below encode the architecture from README.md as a
+# machine-checkable invariant rather than a convention:
+#
+#   * platform/ is domain-blind    -> may not import feature slices
+#   * feature slices are isolated  -> may not import each other
+#
+# Run with `just lint` (golangci-lint run).
+version: "2"
+
+linters:
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        # platform/ must stay portable: no dependency on feature slices.
+        platform-is-domain-blind:
+          list-mode: lax
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: pastely/internal/auth
+              desc: "platform must not depend on feature slices"
+            - pkg: pastely/internal/snippet
+              desc: "platform must not depend on feature slices"
+
+        # Feature slices never import each other directly (README principle 2);
+        # cross-feature calls go through a consumer-defined interface wired at the
+        # composition root. Two directional rules (rather than one shared list) so
+        # each feature can still import its own generated *db subpackage — only the
+        # *other* feature is denied.
+        auth-must-not-import-snippet:
+          list-mode: lax
+          files:
+            - "**/internal/auth/**"
+          deny:
+            - pkg: pastely/internal/snippet
+              desc: "feature slices must not import each other; go through a consumer-defined interface at the composition root"
+        snippet-must-not-import-auth:
+          list-mode: lax
+          files:
+            - "**/internal/snippet/**"
+          deny:
+            - pkg: pastely/internal/auth
+              desc: "feature slices must not import each other; go through a consumer-defined interface at the composition root"

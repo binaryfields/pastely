@@ -4,64 +4,34 @@ import (
 	"net/http"
 	"strings"
 
+	"pastely/internal/platform/authctx"
 	"pastely/internal/platform/httpx"
-	"pastely/internal/platform/security"
-	"pastely/internal/platform/session"
+	"pastely/internal/platform/token"
 )
 
-func Middleware(validator security.TokenValidator) func(http.Handler) http.Handler {
+func Middleware(validator token.Validator) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				httpx.Error(r.Context(), w, http.StatusUnauthorized, "unauthorized", "invalid session")
+				next.ServeHTTP(w, r)
 				return
 			}
 
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || parts[0] != "Bearer" {
-				httpx.Error(r.Context(), w, http.StatusUnauthorized, "unauthorized", "invalid session")
+				httpx.Error(w, authctx.ErrUnauthenticated)
 				return
 			}
-			tokenString := parts[1]
 
-			claims, err := validator.ValidateToken(tokenString)
+			claims, err := validator.ValidateToken(parts[1])
 			if err != nil {
-				httpx.Error(r.Context(), w, http.StatusUnauthorized, "unauthorized", "invalid session")
+				httpx.Error(w, authctx.ErrUnauthenticated)
 				return
 			}
 
-			sess := &session.Session{
-				UserID:   claims.UserID,
-				Username: claims.Username,
-			}
-
-			ctx := session.SetSession(r.Context(), sess)
-
-			next.ServeHTTP(w, r.WithContext(ctx))
-		})
-	}
-}
-
-func OptionalMiddleware(validator security.TokenValidator) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			authHeader := r.Header.Get("Authorization")
-			if authHeader != "" {
-				parts := strings.Split(authHeader, " ")
-				if len(parts) == 2 && parts[0] == "Bearer" {
-					claims, err := validator.ValidateToken(parts[1])
-					if err == nil {
-						sess := &session.Session{
-							UserID:   claims.UserID,
-							Username: claims.Username,
-						}
-						r = r.WithContext(session.SetSession(r.Context(), sess))
-					}
-				}
-			}
-
-			next.ServeHTTP(w, r)
+			p := authctx.Principal{UserID: claims.UserID, Role: authctx.RoleUser}
+			next.ServeHTTP(w, r.WithContext(authctx.WithPrincipal(r.Context(), p)))
 		})
 	}
 }

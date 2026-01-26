@@ -1,11 +1,8 @@
 package auth
 
-import (
-	"context"
-	"pastely/internal/platform/database"
-)
+import "context"
 
 type Repository interface {
-	GetUserByEmail(ctx context.Context, email string) (*database.User, error)
-	CreateUser(ctx context.Context, arg *database.CreateUserParams) (*database.User, error)
+	Create(ctx context.Context, u *User) (*User, error)
+	ByEmail(ctx context.Context, email string) (*User, error)
 }

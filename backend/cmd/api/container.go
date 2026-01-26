@@ -1,43 +1,45 @@
 package main
 
 import (
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"pastely/internal/auth"
 	"pastely/internal/platform/clock"
 	"pastely/internal/platform/config"
-	"pastely/internal/platform/database"
 	"pastely/internal/platform/httpx/middleware"
 	"pastely/internal/platform/id"
-	"pastely/internal/platform/security"
+	"pastely/internal/platform/password"
+	"pastely/internal/platform/token"
 	"pastely/internal/snippet"
 )
 
 type Container struct {
-	Config                 *config.Config
-	DB                     *database.DB
-	AuthMiddleware         middleware.Middleware
-	OptionalAuthMiddleware middleware.Middleware
-	AuthService            *auth.Service
-	SnippetService         *snippet.Service
+	Config         *config.Config
+	Pool           *pgxpool.Pool
+	AuthMiddleware middleware.Middleware
+	AuthService    *auth.Service
+	SnippetService *snippet.Service
 }
 
-func MustNew(cfg *config.Config, db *database.DB) *Container {
+func MustNew(cfg *config.Config, pool *pgxpool.Pool) *Container {
 	clk := clock.NewRealClock()
 	idGen := id.NewNanoIDGenerator()
 
-	jwtSvc := security.NewJWTService(clk, cfg.Auth.Issuer, cfg.Auth.Secret, cfg.Auth.AccessExpiry, cfg.Auth.RefreshExpiry)
-	hasher := security.NewBcryptHasher()
-	authSvc := auth.NewService(jwtSvc, hasher, db)
-	authMW := auth.Middleware(jwtSvc)
-	optionalAuthMW := auth.OptionalMiddleware(jwtSvc)
+	authRepo := auth.NewPostgresRepository(pool)
+	snippetRepo := snippet.NewPostgresRepository(pool)
 
-	snippetSvc := snippet.NewService(db, clk, idGen)
+	jwtSvc := token.NewJWTService(clk, cfg.Auth.Issuer, cfg.Auth.Secret, cfg.Auth.AccessExpiry, cfg.Auth.RefreshExpiry)
+	hasher := password.NewBcryptHasher()
+	authSvc := auth.NewService(jwtSvc, hasher, authRepo)
+	authMW := auth.Middleware(jwtSvc)
+
+	snippetSvc := snippet.NewService(snippetRepo, clk, idGen)
 
 	return &Container{
-		Config:                 cfg,
-		DB:                     db,
-		AuthMiddleware:         authMW,
-		OptionalAuthMiddleware: optionalAuthMW,
-		AuthService:            authSvc,
-		SnippetService:         snippetSvc,
+		Config:         cfg,
+		Pool:           pool,
+		AuthMiddleware: authMW,
+		AuthService:    authSvc,
+		SnippetService: snippetSvc,
 	}
 }
