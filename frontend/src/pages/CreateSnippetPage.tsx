@@ -1,15 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { SnippetForm } from "@/components/snippet/SnippetForm";
-import { useCreateSnippet } from "@/hooks/useSnippets";
+import { SnippetForm } from "@/features/snippets/components/SnippetForm";
+import { useCreateSnippet } from "@/features/snippets/hooks";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import type { CreateSnippetRequest } from "@/api/types";
+} from "@/shared/ui/card";
+import type { CreateSnippetRequest } from "@/features/snippets/api";
 
 export function CreateSnippetPage() {
   const navigate = useNavigate();

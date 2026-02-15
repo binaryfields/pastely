@@ -2,7 +2,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Copy, EllipsisVertical, Eye, Heart, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CodeBlock } from "@/components/snippet/CodeBlock";
+import { CodeBlock } from "@/features/snippets/components/CodeBlock";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,25 +12,26 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+} from "@/shared/ui/alert-dialog";
+import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
 import {
   Card,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/shared/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useSnippet, useDeleteSnippet, useToggleLike } from "@/hooks/useSnippets";
-import { useAuth } from "@/hooks/useAuth";
+} from "@/shared/ui/dropdown-menu";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { useSnippet, useDeleteSnippet, useToggleLike } from "@/features/snippets/hooks";
+import { useAuth } from "@/features/auth/useAuth";
+import { cn } from "@/shared/lib/utils";
 
 export function SnippetPage() {
   const { id } = useParams<{ id: string }>();
@@ -110,13 +111,23 @@ export function SnippetPage() {
                 {snippet.views} views
               </span>
               <span>&middot;</span>
-              <span
-                className={`inline-flex items-center gap-1 ${user ? "cursor-pointer" : ""} ${snippet.liked ? "text-red-500" : ""}`}
-                onClick={() => user && toggleLike.mutate(snippet.id)}
+              <button
+                type="button"
+                className={cn(
+                  "inline-flex items-center gap-1",
+                  user && "cursor-pointer",
+                  snippet.liked && "text-red-500",
+                )}
+                onClick={() => toggleLike.mutate(snippet.id)}
+                disabled={!user || toggleLike.isPending}
+                aria-pressed={snippet.liked}
+                title={user ? undefined : "Log in to like snippets"}
               >
-                <Heart className={`size-3.5 ${snippet.liked ? "fill-current" : ""}`} />
+                <Heart
+                  className={cn("size-3.5", snippet.liked && "fill-current")}
+                />
                 {snippet.likes} likes
-              </span>
+              </button>
             </div>
           </div>
           <CardAction>

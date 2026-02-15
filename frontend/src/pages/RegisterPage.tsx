@@ -1,12 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
-import { RegisterForm } from "@/components/auth/RegisterForm";
+import { RegisterForm } from "@/features/auth/components/RegisterForm";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/shared/ui/card";
 
 export function RegisterPage() {
   const navigate = useNavigate();

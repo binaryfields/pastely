@@ -1,12 +1,12 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LoginForm } from "@/components/auth/LoginForm";
+import { LoginForm } from "@/features/auth/components/LoginForm";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
+} from "@/shared/ui/card";
 
 export function LoginPage() {
   const navigate = useNavigate();

@@ -1,52 +1,20 @@
-import { useSearchParams } from "react-router-dom";
-import { SnippetList } from "@/components/snippet/SnippetList";
-import { SnippetSortSelect } from "@/components/snippet/SnippetSortSelect";
-import { useSnippets } from "@/hooks/useSnippets";
-import type { SortBy, SortOrder } from "@/api/types";
+import { SnippetListView } from "@/features/snippets/components/SnippetListView";
+import { useSnippets } from "@/features/snippets/hooks";
+import { useSnippetListParams } from "@/features/snippets/useSnippetListParams";
 
 export function HomePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const page = Number(searchParams.get("page")) || 1;
-  const sortBy = (searchParams.get("sort_by") as SortBy) || "created_at";
-  const sortOrder = (searchParams.get("sort_order") as SortOrder) || "desc";
-  const { data, isLoading, error } = useSnippets(page, 10, sortBy, sortOrder);
-
-  const handleSortChange = (newSortBy: SortBy, newSortOrder: SortOrder) => {
-    setSearchParams({ sort_by: newSortBy, sort_order: newSortOrder, page: "1" });
-  };
-
-  const handlePageChange = (newPage: number) => {
-    setSearchParams((prev) => {
-      prev.set("page", String(newPage));
-      return prev;
-    });
-  };
+  const controls = useSnippetListParams();
+  const { page, sortBy, sortOrder } = controls;
+  const { data, isLoading, error } = useSnippets({ page, sortBy, sortOrder });
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Public Snippets</h1>
-          <p className="text-muted-foreground">
-            Browse code snippets shared by the community
-          </p>
-        </div>
-        <SnippetSortSelect
-          sortBy={sortBy}
-          sortOrder={sortOrder}
-          onSortChange={handleSortChange}
-        />
-      </div>
-
-      <SnippetList
-        snippets={data?.items}
-        isLoading={isLoading}
-        error={error}
-        page={page}
-        totalCount={data?.total_count}
-        pageSize={data?.page_size}
-        onPageChange={handlePageChange}
-      />
-    </div>
+    <SnippetListView
+      title="Public Snippets"
+      description="Browse code snippets shared by the community"
+      data={data}
+      isLoading={isLoading}
+      error={error}
+      controls={controls}
+    />
   );
 }

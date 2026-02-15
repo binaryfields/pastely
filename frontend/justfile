@@ -16,7 +16,7 @@ build:
 
 # Run TypeScript type checking
 typecheck:
-    pnpm tsc --noEmit
+    pnpm typecheck
 
 # Run ESLint
 lint:
@@ -28,11 +28,11 @@ lint-fix:
 
 # Format source code with Prettier
 format:
-    pnpm dlx prettier --write "src/**/*.{ts,tsx,css,json}"
+    pnpm format
 
 # Check formatting without making changes
 format-check:
-    pnpm dlx prettier --check "src/**/*.{ts,tsx,css,json}"
+    pnpm format-check
 
 # Preview production build
 preview:
