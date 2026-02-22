@@ -113,10 +113,7 @@ class ApiClient {
           delete (headers as Record<string, string>)["Authorization"];
           response = await fetch(url, { ...options, headers });
         } else {
-          throw new ApiClientError(
-            "Session expired. Please log in again.",
-            401,
-          );
+          throw new SessionExpiredError();
         }
       }
     }
@@ -172,6 +169,19 @@ export class ApiClientError extends Error {
     this.name = "ApiClientError";
     this.status = status;
   }
+}
+
+// Thrown only from the failed-refresh path, so error handlers can tell a
+// dead session apart from an ordinary 401 (e.g. a wrong login password).
+export class SessionExpiredError extends ApiClientError {
+  constructor() {
+    super("Session expired. Please log in again.", 401);
+    this.name = "SessionExpiredError";
+  }
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApiClientError ? error.message : fallback;
 }
 
 export const apiClient = new ApiClient(API_BASE_URL);

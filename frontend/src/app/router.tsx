@@ -4,7 +4,7 @@ import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute";
 import { HomePage } from "@/pages/HomePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
-import { SnippetPage } from "@/pages/SnippetPage";
+import { SnippetDetailPage } from "@/pages/SnippetDetailPage";
 import { CreateSnippetPage } from "@/pages/CreateSnippetPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { UserSnippetsPage } from "@/pages/UserSnippetsPage";
@@ -28,27 +28,24 @@ export const router = createBrowserRouter([
       },
       {
         path: "/snippets/:id",
-        element: <SnippetPage />,
+        element: <SnippetDetailPage />,
       },
       {
         path: "/users/:username",
         element: <UserSnippetsPage />,
       },
       {
-        path: "/create",
-        element: (
-          <ProtectedRoute>
-            <CreateSnippetPage />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "/dashboard",
-        element: (
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        ),
+        element: <ProtectedRoute />,
+        children: [
+          {
+            path: "/create",
+            element: <CreateSnippetPage />,
+          },
+          {
+            path: "/dashboard",
+            element: <DashboardPage />,
+          },
+        ],
       },
       {
         path: "*",

@@ -1,57 +1,41 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 interface CodeBlockProps {
   code: string;
   language?: string;
 }
 
+async function highlight(code: string, language: string): Promise<string> {
+  // Dynamic import keeps shiki (the largest dependency) out of the
+  // entry chunk; its shorthand caches the highlighter internally.
+  const { codeToHtml } = await import("shiki");
+  try {
+    return await codeToHtml(code, {
+      lang: language,
+      themes: {
+        light: "github-light",
+        dark: "github-dark",
+      },
+    });
+  } catch {
+    // Fall back to plain text if language is not supported
+    const escaped = code
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    return `<pre class="shiki"><code>${escaped}</code></pre>`;
+  }
+}
+
 export function CodeBlock({ code, language = "plaintext" }: CodeBlockProps) {
-  const [html, setHtml] = useState<string>("");
-  const [isLoading, setIsLoading] = useState(true);
+  const lang = language || "plaintext";
+  const { data: html } = useQuery({
+    queryKey: ["highlight", lang, code],
+    queryFn: () => highlight(code, lang),
+    staleTime: Infinity,
+  });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function highlight() {
-      setIsLoading(true);
-      try {
-        // Dynamic import keeps shiki (the largest dependency) out of the
-        // entry chunk; its shorthand caches the highlighter internally.
-        const { codeToHtml } = await import("shiki");
-        const highlighted = await codeToHtml(code, {
-          lang: language || "plaintext",
-          themes: {
-            light: "github-light",
-            dark: "github-dark",
-          },
-        });
-        if (!cancelled) {
-          setHtml(highlighted);
-        }
-      } catch {
-        // Fall back to plain text if language is not supported
-        if (!cancelled) {
-          const escaped = code
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-          setHtml(`<pre class="shiki"><code>${escaped}</code></pre>`);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    highlight();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [code, language]);
-
-  if (isLoading) {
+  if (!html) {
     return (
       <div className="rounded-lg border bg-muted/50 p-4">
         <pre className="overflow-x-auto text-sm">

@@ -4,11 +4,12 @@ import { apiClient } from "@/shared/api/client";
 import {
   login as apiLogin,
   register as apiRegister,
+  type AuthResponse,
   type LoginRequest,
   type RegisterRequest,
   type User,
 } from "./api";
-import { AuthContext } from "./useAuth";
+import { AuthContext } from "./hooks";
 import {
   clearSession,
   getRefreshToken,
@@ -44,19 +45,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => apiClient.setOnSessionExpired(null);
   }, [logout]);
 
-  const login = useCallback(async (data: LoginRequest) => {
-    const response = await apiLogin(data);
+  const applySession = useCallback((response: AuthResponse) => {
     setTokens(response.token.access_token, response.token.refresh_token);
     setStoredUser(response.user);
     setUser(response.user);
   }, []);
 
-  const register = useCallback(async (data: RegisterRequest) => {
-    const response = await apiRegister(data);
-    setTokens(response.token.access_token, response.token.refresh_token);
-    setStoredUser(response.user);
-    setUser(response.user);
-  }, []);
+  const login = useCallback(
+    async (data: LoginRequest) => applySession(await apiLogin(data)),
+    [applySession],
+  );
+
+  const register = useCallback(
+    async (data: RegisterRequest) => applySession(await apiRegister(data)),
+    [applySession],
+  );
 
   return (
     <AuthContext.Provider

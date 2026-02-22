@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   createSnippet,
   deleteSnippet,
@@ -15,6 +20,7 @@ export function useSnippets(params: SnippetListParams = {}) {
   return useQuery({
     queryKey: ["snippets", "list", params],
     queryFn: () => getSnippets(params),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -34,6 +40,7 @@ export function useSnippetsByUsername(
     queryKey: ["snippets", "user", username, params],
     queryFn: () => getSnippetsByUsername(username, params),
     enabled: !!username,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -42,8 +49,15 @@ export function useCreateSnippet() {
 
   return useMutation({
     mutationFn: (data: CreateSnippetRequest) => createSnippet(data),
-    onSuccess: () => {
+    onSuccess: (snippet) => {
       queryClient.invalidateQueries({ queryKey: ["snippets"] });
+      // Seed the detail cache so navigating to the new snippet renders
+      // without a refetch.
+      queryClient.setQueryData(["snippet", snippet.id], snippet);
+    },
+    meta: {
+      successMessage: "Snippet created",
+      errorMessage: "Failed to create snippet",
     },
   });
 }
@@ -53,8 +67,14 @@ export function useDeleteSnippet() {
 
   return useMutation({
     mutationFn: (id: string) => deleteSnippet(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: ["snippets"] });
+      // Drop the dead detail entry so back-navigation cannot render it.
+      queryClient.removeQueries({ queryKey: ["snippet", id] });
+    },
+    meta: {
+      successMessage: "Snippet deleted",
+      errorMessage: "Failed to delete snippet",
     },
   });
 }
@@ -85,6 +105,9 @@ export function useToggleLike() {
     },
     onSettled: (_data, _error, id) => {
       queryClient.invalidateQueries({ queryKey: ["snippet", id] });
+    },
+    meta: {
+      errorMessage: "Failed to update like",
     },
   });
 }

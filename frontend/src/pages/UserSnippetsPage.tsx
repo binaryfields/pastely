@@ -1,11 +1,11 @@
 import { useParams } from "react-router-dom";
-import { SnippetListView } from "@/features/snippets/components/SnippetListView";
+import { SnippetList } from "@/features/snippets/components/SnippetList";
 import { useSnippetsByUsername } from "@/features/snippets/hooks";
-import { useSnippetListParams } from "@/features/snippets/useSnippetListParams";
+import { useSnippetListControls } from "@/features/snippets/useSnippetListControls";
 
 export function UserSnippetsPage() {
   const { username } = useParams<{ username: string }>();
-  const controls = useSnippetListParams();
+  const controls = useSnippetListControls();
   const { page, sortBy, sortOrder } = controls;
   const { data, isLoading, error } = useSnippetsByUsername(username ?? "", {
     page,
@@ -14,7 +14,7 @@ export function UserSnippetsPage() {
   });
 
   return (
-    <SnippetListView
+    <SnippetList
       title={`${username}'s Snippets`}
       data={data}
       isLoading={isLoading}

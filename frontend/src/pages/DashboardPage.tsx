@@ -1,11 +1,11 @@
-import { useAuth } from "@/features/auth/useAuth";
-import { SnippetListView } from "@/features/snippets/components/SnippetListView";
+import { useAuth } from "@/features/auth/hooks";
+import { SnippetList } from "@/features/snippets/components/SnippetList";
 import { useSnippetsByUsername } from "@/features/snippets/hooks";
-import { useSnippetListParams } from "@/features/snippets/useSnippetListParams";
+import { useSnippetListControls } from "@/features/snippets/useSnippetListControls";
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const controls = useSnippetListParams();
+  const controls = useSnippetListControls();
   const { page, sortBy, sortOrder } = controls;
   const { data, isLoading, error } = useSnippetsByUsername(
     user?.username ?? "",
@@ -13,7 +13,7 @@ export function DashboardPage() {
   );
 
   return (
-    <SnippetListView
+    <SnippetList
       title="My Snippets"
       description="Manage your code snippets"
       data={data}

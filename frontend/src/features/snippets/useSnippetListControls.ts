@@ -24,7 +24,7 @@ export interface SnippetListControls {
   setPage: (page: number) => void;
 }
 
-export function useSnippetListParams(): SnippetListControls {
+export function useSnippetListControls(): SnippetListControls {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const page = Number(searchParams.get("page")) || 1;

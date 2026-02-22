@@ -1,14 +1,14 @@
-import { SnippetListView } from "@/features/snippets/components/SnippetListView";
+import { SnippetList } from "@/features/snippets/components/SnippetList";
 import { useSnippets } from "@/features/snippets/hooks";
-import { useSnippetListParams } from "@/features/snippets/useSnippetListParams";
+import { useSnippetListControls } from "@/features/snippets/useSnippetListControls";
 
 export function HomePage() {
-  const controls = useSnippetListParams();
+  const controls = useSnippetListControls();
   const { page, sortBy, sortOrder } = controls;
   const { data, isLoading, error } = useSnippets({ page, sortBy, sortOrder });
 
   return (
-    <SnippetListView
+    <SnippetList
       title="Public Snippets"
       description="Browse code snippets shared by the community"
       data={data}
