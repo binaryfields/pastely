@@ -1,4 +1,5 @@
-import { useForm } from "react-hook-form";
+import { useMemo } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/shared/ui/button";
@@ -20,8 +21,12 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 import { Separator } from "@/shared/ui/separator";
+import { formatBytes } from "@/shared/lib/format";
 import { useCreateSnippet } from "../hooks";
+import { takeDraft } from "../draft";
 import type { Snippet } from "../api";
+
+const MAX_BYTES = 65536;
 
 const LANGUAGES = [
   { value: "plaintext", label: "Plain Text" },
@@ -76,18 +81,30 @@ interface CreateSnippetFormProps {
 
 export function CreateSnippetForm({ onSuccess }: CreateSnippetFormProps) {
   const createSnippet = useCreateSnippet();
+  // Pick up any draft handed off from the home hero (once, on mount).
+  const draft = useMemo(() => takeDraft(), []);
   const form = useForm<SnippetFormData>({
     resolver: zodResolver(snippetSchema),
     defaultValues: {
-      title: "",
-      content: "",
-      language: "plaintext",
+      title: draft?.title ?? "",
+      content: draft?.content ?? "",
+      language: draft?.language ?? "plaintext",
       expires_at: 30,
     },
   });
 
+  const content = useWatch({ control: form.control, name: "content" });
+  const bytes = useMemo(() => new Blob([content ?? ""]).size, [content]);
+
   const handleSubmit = (data: SnippetFormData) => {
     createSnippet.mutate(data, { onSuccess });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      form.handleSubmit(handleSubmit)();
+    }
   };
 
   return (
@@ -112,12 +129,32 @@ export function CreateSnippetForm({ onSuccess }: CreateSnippetFormProps) {
           name="content"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Code</FormLabel>
-              <div className="rounded-lg border bg-muted/30 p-3">
+              <div className="flex items-center justify-between">
+                <FormLabel>Code</FormLabel>
+                <span
+                  className={
+                    "font-mono text-xs " +
+                    (bytes > MAX_BYTES
+                      ? "text-destructive"
+                      : "text-muted-foreground")
+                  }
+                >
+                  {formatBytes(bytes)} / 64 KB
+                </span>
+              </div>
+              <div className="overflow-hidden rounded-lg border bg-muted/20 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/40">
+                <div className="flex items-center gap-2 border-b bg-muted/30 px-3 py-2">
+                  <span className="size-2.5 rounded-full bg-primary/70" />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    editor
+                  </span>
+                </div>
                 <FormControl>
                   <Textarea
-                    placeholder="Paste your code here..."
-                    className="min-h-[350px] resize-y border-0 bg-transparent p-0 font-mono text-sm shadow-none focus-visible:ring-0"
+                    placeholder="Paste your code here…"
+                    spellCheck={false}
+                    onKeyDown={handleKeyDown}
+                    className="min-h-[340px] resize-y rounded-none border-0 bg-transparent p-3 font-mono text-sm leading-relaxed shadow-none focus-visible:ring-0"
                     {...field}
                   />
                 </FormControl>
@@ -184,9 +221,12 @@ export function CreateSnippetForm({ onSuccess }: CreateSnippetFormProps) {
           />
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-3">
+          <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
+            ⌘↵ to create
+          </span>
           <Button type="submit" size="lg" disabled={createSnippet.isPending}>
-            {createSnippet.isPending ? "Creating..." : "Create Snippet"}
+            {createSnippet.isPending ? "Creating…" : "Create snippet"}
           </Button>
         </div>
       </form>

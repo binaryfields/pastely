@@ -1,4 +1,5 @@
 import { useAuth } from "@/features/auth/hooks";
+import { ProfileHeader } from "@/features/snippets/components/ProfileHeader";
 import { SnippetList } from "@/features/snippets/components/SnippetList";
 import { useSnippetsByUsername } from "@/features/snippets/hooks";
 import { useSnippetListControls } from "@/features/snippets/useSnippetListControls";
@@ -14,12 +15,19 @@ export function DashboardPage() {
 
   return (
     <SnippetList
-      title="My Snippets"
-      description="Manage your code snippets"
+      header={
+        <ProfileHeader
+          eyebrow="Your snippets"
+          username={user?.username ?? ""}
+          count={data?.total_count}
+        />
+      }
       data={data}
       isLoading={isLoading}
       error={error}
       controls={controls}
+      emptyTitle="You haven't pasted anything yet"
+      emptyHint="Create your first snippet and it'll show up here."
     />
   );
 }

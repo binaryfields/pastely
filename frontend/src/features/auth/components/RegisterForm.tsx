@@ -11,6 +11,7 @@ import {
   FormMessage,
 } from "@/shared/ui/form";
 import { Input } from "@/shared/ui/input";
+import { PasswordInput } from "@/shared/ui/password-input";
 import { useRegister } from "@/features/auth/hooks";
 
 const registerSchema = z.object({
@@ -77,11 +78,7 @@ export function RegisterForm({ onSuccess }: RegisterFormProps) {
             <FormItem>
               <FormLabel>Password</FormLabel>
               <FormControl>
-                <Input
-                  type="password"
-                  placeholder="At least 8 characters"
-                  {...field}
-                />
+                <PasswordInput placeholder="At least 8 characters" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

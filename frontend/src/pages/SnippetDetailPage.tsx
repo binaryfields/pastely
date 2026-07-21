@@ -1,18 +1,12 @@
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Eye } from "lucide-react";
-import { CodeBlock } from "@/features/snippets/components/CodeBlock";
+import { CodeViewer } from "@/features/snippets/components/CodeViewer";
+import { LanguageBadge } from "@/features/snippets/components/LanguageBadge";
 import { LikeButton } from "@/features/snippets/components/LikeButton";
 import { SnippetActions } from "@/features/snippets/components/SnippetActions";
-import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/shared/ui/card";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { formatBytes, formatCount, formatDate } from "@/shared/lib/format";
 import { useSnippet } from "@/features/snippets/hooks";
 import { ApiClientError } from "@/shared/api/client";
 
@@ -22,18 +16,13 @@ export function SnippetDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-4xl">
-        <Card>
-          <CardHeader>
-            <div className="space-y-2">
-              <Skeleton className="h-7 w-64" />
-              <Skeleton className="h-4 w-96" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-64 w-full rounded-lg" />
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Skeleton className="h-4 w-32" />
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-80" />
+        </div>
+        <Skeleton className="h-80 w-full rounded-xl" />
       </div>
     );
   }
@@ -41,13 +30,23 @@ export function SnippetDetailPage() {
   if (error || !snippet) {
     const notFound = error instanceof ApiClientError && error.status === 404;
     return (
-      <div className="flex flex-col items-center justify-center gap-4 py-12">
-        <p className="text-muted-foreground">
-          {notFound ? "Snippet not found" : "Failed to load snippet"}
+      <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-20 text-center">
+        <p className="font-mono text-5xl font-bold text-primary">
+          {notFound ? "404" : "500"}
         </p>
+        <div>
+          <p className="font-display text-lg font-semibold">
+            {notFound ? "This snippet doesn't exist" : "Something went wrong"}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {notFound
+              ? "It may have expired or been deleted."
+              : "We couldn't load this snippet. Try again in a moment."}
+          </p>
+        </div>
         <Button asChild variant="outline">
           <Link to="/">
-            <ArrowLeft className="mr-2 size-4" />
+            <ArrowLeft className="size-4" />
             Back to snippets
           </Link>
         </Button>
@@ -56,46 +55,57 @@ export function SnippetDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <Card>
-        <CardHeader>
-          <div className="space-y-1">
-            <CardTitle className="text-2xl">{snippet.title}</CardTitle>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <span>
-                by{" "}
-                <Link
-                  to={`/users/${snippet.username}`}
-                  className="hover:underline"
-                >
-                  {snippet.username}
-                </Link>
-              </span>
-              <span>&middot;</span>
-              <span>{new Date(snippet.created_at).toLocaleDateString()}</span>
-              <span>&middot;</span>
-              <span className="inline-flex items-center gap-1">
-                <Eye className="size-3.5" />
-                {snippet.views} views
-              </span>
-              <span>&middot;</span>
-              <LikeButton snippet={snippet} />
-            </div>
+    <div className="mx-auto max-w-4xl space-y-5">
+      <Link
+        to="/"
+        className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="size-3.5" />
+        Back to snippets
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-2">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-balance">
+            {snippet.title}
+          </h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+            <LanguageBadge language={snippet.language} />
+            <span aria-hidden className="text-border">
+              |
+            </span>
+            <span>
+              by{" "}
+              <Link
+                to={`/users/${snippet.username}`}
+                className="font-medium text-foreground/80 underline-offset-4 hover:text-foreground hover:underline"
+              >
+                {snippet.username}
+              </Link>
+            </span>
+            <span aria-hidden>·</span>
+            <span>{formatDate(snippet.created_at)}</span>
+            <span aria-hidden>·</span>
+            <span className="inline-flex items-center gap-1">
+              <Eye className="size-3.5" />
+              {formatCount(snippet.views, "view")}
+            </span>
+            <span aria-hidden>·</span>
+            <LikeButton snippet={snippet} />
+            <span aria-hidden>·</span>
+            <span className="font-mono text-xs tabular-nums">
+              {formatBytes(snippet.size)}
+            </span>
           </div>
-          <CardAction>
-            <SnippetActions snippet={snippet} />
-          </CardAction>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            {snippet.language && (
-              <Badge variant="secondary">{snippet.language}</Badge>
-            )}
-            <span>{(snippet.size / 1024).toFixed(2)} KB</span>
-          </div>
-          <CodeBlock code={snippet.content} language={snippet.language} />
-        </CardContent>
-      </Card>
+        </div>
+        <SnippetActions snippet={snippet} />
+      </div>
+
+      <CodeViewer
+        title={snippet.title}
+        code={snippet.content}
+        language={snippet.language}
+      />
     </div>
   );
 }

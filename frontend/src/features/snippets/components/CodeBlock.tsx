@@ -1,54 +1,55 @@
-import { useQuery } from "@tanstack/react-query";
+import { cn } from "@/shared/lib/utils";
+import { useHighlightedCode } from "../highlight";
 
 interface CodeBlockProps {
   code: string;
   language?: string;
+  showLineNumbers?: boolean;
+  wrap?: boolean;
+  /** Allow horizontal scrolling for long lines. Off for fixed previews. */
+  scrollX?: boolean;
+  className?: string;
 }
 
-async function highlight(code: string, language: string): Promise<string> {
-  // Dynamic import keeps shiki (the largest dependency) out of the
-  // entry chunk; its shorthand caches the highlighter internally.
-  const { codeToHtml } = await import("shiki");
-  try {
-    return await codeToHtml(code, {
-      lang: language,
-      themes: {
-        light: "github-light",
-        dark: "github-dark",
-      },
-    });
-  } catch {
-    // Fall back to plain text if language is not supported
-    const escaped = code
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-    return `<pre class="shiki"><code>${escaped}</code></pre>`;
-  }
-}
+/**
+ * Renders syntax-highlighted code as an editor-style surface. Layout (line
+ * numbers, wrapping, dark palette) is driven by the `.code-surface` classes in
+ * index.css; chrome/toolbars are the caller's job.
+ */
+export function CodeBlock({
+  code,
+  language = "plaintext",
+  showLineNumbers = true,
+  wrap = false,
+  scrollX = true,
+  className,
+}: CodeBlockProps) {
+  const { data: html } = useHighlightedCode(code, language);
 
-export function CodeBlock({ code, language = "plaintext" }: CodeBlockProps) {
-  const lang = language || "plaintext";
-  const { data: html } = useQuery({
-    queryKey: ["highlight", lang, code],
-    queryFn: () => highlight(code, lang),
-    staleTime: Infinity,
-  });
+  const surface = cn(
+    "code-surface py-3 text-left",
+    scrollX ? "overflow-x-auto" : "overflow-x-hidden",
+    showLineNumbers && "code-numbered",
+    wrap && "code-wrap",
+    className,
+  );
 
   if (!html) {
+    // Pre-highlight: same metrics as the shiki output to avoid layout shift.
     return (
-      <div className="rounded-lg border bg-muted/50 p-4">
-        <pre className="overflow-x-auto text-sm">
-          <code>{code}</code>
+      <div className={surface}>
+        <pre className="shiki">
+          <code>
+            {code.split("\n").map((line, i) => (
+              <span key={i} className="line">
+                {line || " "}
+              </span>
+            ))}
+          </code>
         </pre>
       </div>
     );
   }
 
-  return (
-    <div
-      className="overflow-hidden rounded-lg border [&_pre]:overflow-x-auto [&_pre]:p-4 [&_pre]:text-sm [&_.shiki]:bg-muted/50 dark:[&_.shiki]:!bg-muted/50"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
+  return <div className={surface} dangerouslySetInnerHTML={{ __html: html }} />;
 }

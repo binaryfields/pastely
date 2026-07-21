@@ -11,6 +11,7 @@ import {
   FormMessage,
 } from "@/shared/ui/form";
 import { Input } from "@/shared/ui/input";
+import { PasswordInput } from "@/shared/ui/password-input";
 import { useLogin } from "@/features/auth/hooks";
 
 const loginSchema = z.object({
@@ -59,11 +60,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             <FormItem>
               <FormLabel>Password</FormLabel>
               <FormControl>
-                <Input
-                  type="password"
-                  placeholder="Your password"
-                  {...field}
-                />
+                <PasswordInput placeholder="Your password" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -71,7 +68,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         />
 
         <Button type="submit" className="w-full" disabled={login.isPending}>
-          {login.isPending ? "Logging in..." : "Log in"}
+          {login.isPending ? "Logging in…" : "Log in"}
         </Button>
       </form>
     </Form>
