@@ -59,7 +59,7 @@ export function AuthorSidebar({ username, currentId }: AuthorSidebarProps) {
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "text-foreground flex gap-3 rounded-xl p-3 no-underline",
-                  current ? "bg-muted" : "hover:bg-[#0D0D0D]",
+                  current ? "bg-muted" : "hover:bg-row-open",
                 )}
               >
                 <span

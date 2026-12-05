@@ -1,5 +1,5 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
+import { useRef, useState } from "react";
 import { CreateSnippetForm, loadDraft } from "@/features/snippets";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useCopy } from "@/shared/hooks/use-copy";
@@ -13,6 +13,18 @@ export function NewSnippetPage() {
   const session = useSession();
   const copy = useCopy();
   const [initial] = useState(loadDraft);
+  const [dirty, setDirty] = useState(false);
+  // The page's own redirects (to the published snippet, or to sign-in when the session ended)
+  // are never blocked; the draft is already saved for the second case (PRD C-8a).
+  const leaving = useRef(false);
+
+  useBlocker({
+    shouldBlockFn: () => {
+      if (!dirty || leaving.current) return false;
+      return !window.confirm("Leave without publishing? Your draft stays saved in this tab.");
+    },
+    enableBeforeUnload: () => dirty && !leaving.current,
+  });
 
   useDocumentTitle("New snippet");
   useBreadcrumbs([{ label: "new" }]);
@@ -34,8 +46,13 @@ export function NewSnippetPage() {
       <CreateSnippetForm
         initial={initial}
         mySnippetsLink={mySnippets}
-        onSessionExpired={() => void navigate({ to: "/login", search: { next: "/new" } })}
+        onDirtyChange={setDirty}
+        onSessionExpired={() => {
+          leaving.current = true;
+          void navigate({ to: "/login", search: { next: "/new" } });
+        }}
         onPublished={(snippet) => {
+          leaving.current = true;
           const url = `${window.location.origin}/s/${snippet.id}`;
           toast.success("Snippet published", {
             action: { label: "Copy link", onClick: () => void copy(url, "Link copied") },

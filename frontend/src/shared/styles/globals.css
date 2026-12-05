@@ -7,10 +7,51 @@
 
 /*
  * Graphite (PRD §6.2) mapped onto shadcn/ui variables (PRD §7.1.1).
- * Graphite is the dark theme. The light theme (G-5) will fill :root later;
- * until then :root mirrors Graphite so nothing renders unstyled.
+ * `.dark` is Graphite as designed. `:root` is the light theme (G-5): the same structure with
+ * inverted neutrals and accents darkened until text meets 4.5:1 on white.
  */
-:root,
+:root {
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #fafafa;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --secondary: #efefef;
+  --secondary-foreground: #111111;
+  --muted: #f2f2f2;
+  --muted-foreground: #5c5c5c;
+  --accent: #f2f2f2;
+  --accent-foreground: #111111;
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --border: #e5e5e5;
+  --input: #d4d4d4;
+  --ring: #7c4ddb;
+  --radius: 0.625rem;
+
+  /* Pastely additions */
+  --brand: #7c4ddb;
+  --like: #c2185b;
+  --like-surface: #fce7f0;
+  --like-border: #f3b5cf;
+  --online: #16a34a;
+  --tertiary: #6e6e6e;
+  --subtle: #6b6b6b;
+  --code-surface: #f7f7f7;
+  --code-muted: #333333;
+  --row-open: #f7f7f7;
+  --crumb-sep: #c9c9c9;
+  --hairline-soft: #ededed;
+  --danger-border: #f2b8b8;
+  /* Language colors are tuned for black; on white, text versions are darkened (see .lang-text). */
+  --lang-text-mix: 55%;
+
+  color-scheme: light;
+}
+
 .dark {
   --background: #000000;
   --foreground: #ededed;
@@ -31,17 +72,21 @@
   --border: #262626;
   --input: #333333;
   --ring: #b98cff;
-  --radius: 0.625rem;
 
-  /* Pastely additions */
   --brand: #b98cff;
   --like: #ff7aa8;
   --like-surface: #1f0f16;
   --like-border: #5c2a3e;
   --online: #4ade80;
   --tertiary: #7a7a7a;
+  --subtle: #8f8f8f;
   --code-surface: #050505;
+  --code-muted: #c4c4c4;
+  --row-open: #0d0d0d;
+  --crumb-sep: #3a3a3a;
   --hairline-soft: #1f1f1f;
+  --danger-border: #5c2424;
+  --lang-text-mix: 100%;
 
   color-scheme: dark;
 }
@@ -74,6 +119,11 @@
   --color-tertiary: var(--tertiary);
   --color-code: var(--code-surface);
   --color-hairline-soft: var(--hairline-soft);
+  --color-subtle: var(--subtle);
+  --color-code-muted: var(--code-muted);
+  --color-row-open: var(--row-open);
+  --color-crumb-sep: var(--crumb-sep);
+  --color-danger-border: var(--danger-border);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -109,5 +159,19 @@
       /* biome-ignore lint/complexity/noImportantStyles: must override component transitions */
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/*
+ * Text and avatars in a language or author color. Components set --lang (a Graphite color);
+ * the light theme darkens it so the text keeps 4.5:1 contrast.
+ */
+@layer components {
+  .lang-text {
+    color: color-mix(in oklab, var(--lang) var(--lang-text-mix), #000000);
+  }
+  .tinted-avatar {
+    color: color-mix(in oklab, var(--lang) var(--lang-text-mix), #000000);
+    background: color-mix(in oklab, var(--lang) 18%, var(--background));
   }
 }

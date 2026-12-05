@@ -22,7 +22,7 @@ export function Peek({ snippet }: { snippet: SnippetSummary }) {
             <span aria-hidden="true" className="text-tertiary w-10 shrink-0 pr-3.5 text-right select-none">
               {index + 1}
             </span>
-            <span className="whitespace-pre text-[#C4C4C4]">{line || " "}</span>
+            <span className="text-code-muted whitespace-pre">{line || " "}</span>
           </div>
         ))}
       </div>

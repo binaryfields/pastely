@@ -1,8 +1,10 @@
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Trash2 } from "lucide-react";
 import { useRef } from "react";
 import {
   AuthorAvatar,
   DEFAULT_PAGE_SIZE,
+  DeleteDialog,
   Pagination,
   SnippetTimeline,
   SortControls,
@@ -13,6 +15,8 @@ import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
 import { formatCount } from "@/shared/lib/format";
 import { useSession } from "@/shared/session/store";
+import { Button } from "@/shared/ui/button";
+import { toast } from "@/shared/ui/sonner";
 import { ListLayout } from "../explore/list-layout";
 import { ListEmpty, ListError, ListSkeleton } from "../explore/list-states";
 
@@ -88,7 +92,37 @@ export function UserPage() {
         ))}
       {list.data && list.data.items.length > 0 && (
         <div aria-busy={list.isPlaceholderData} className={list.isPlaceholderData ? "opacity-60" : undefined}>
-          <SnippetTimeline items={list.data.items} grouped={grouped} />
+          <SnippetTimeline
+            items={list.data.items}
+            grouped={grouped}
+            renderActions={
+              isMe
+                ? (snippet) => (
+                    <DeleteDialog
+                      snippetId={snippet.id}
+                      title={snippet.title}
+                      trigger={
+                        <Button variant="ghost" size="icon" aria-label={`Delete ${snippet.title}`}>
+                          <Trash2 className="text-muted-foreground size-[18px]" />
+                        </Button>
+                      }
+                      onRequireSignIn={() =>
+                        void navigate({ to: "/login", search: { next: window.location.pathname } })
+                      }
+                      onDeleted={({ alreadyGone }) => {
+                        toast.success(alreadyGone ? "This snippet is already gone." : "Snippet deleted.");
+                        // Deleting the last row of a later page would leave it empty (PRD D-10).
+                        if (list.data?.items.length === 1 && page > 1) {
+                          void navigate({
+                            search: (prev) => ({ ...prev, page: page - 1 > 1 ? page - 1 : undefined }),
+                          });
+                        }
+                      }}
+                    />
+                  )
+                : undefined
+            }
+          />
           <Pagination
             page={page}
             pageCount={list.data.pageCount}

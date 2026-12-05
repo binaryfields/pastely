@@ -1,6 +1,6 @@
 import { createHighlighterCore, type HighlighterCore, type LanguageInput } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-import { graphiteTheme } from "./graphite-theme";
+import { graphiteLightTheme, graphiteTheme } from "./graphite-theme";
 
 /**
  * The only module that loads Shiki (PRD §7.6). It uses the JavaScript regex engine, so no WASM and
@@ -52,7 +52,7 @@ const loaded = new Map<string, Promise<void>>();
 
 function getHighlighter(): Promise<HighlighterCore> {
   highlighter ??= createHighlighterCore({
-    themes: [graphiteTheme],
+    themes: [graphiteTheme, graphiteLightTheme],
     langs: [],
     engine: createJavaScriptRegexEngine(),
   });
@@ -64,7 +64,11 @@ export function canHighlight(grammar: string | null): grammar is string {
 }
 
 /** Returns one token list per line, or null when the grammar is unknown. */
-export async function highlight(code: string, grammar: string): Promise<HighlightToken[][] | null> {
+export async function highlight(
+  code: string,
+  grammar: string,
+  mode: "light" | "dark" = "dark",
+): Promise<HighlightToken[][] | null> {
   const load = GRAMMARS[grammar];
   if (!load) return null;
   const core = await getHighlighter();
@@ -74,7 +78,10 @@ export async function highlight(code: string, grammar: string): Promise<Highligh
     loaded.set(grammar, ready);
   }
   await ready;
-  const { tokens } = core.codeToTokens(code, { lang: grammar, theme: "graphite" });
+  const { tokens } = core.codeToTokens(code, {
+    lang: grammar,
+    theme: mode === "dark" ? "graphite" : "graphite-light",
+  });
   return tokens.map((line) =>
     line.map((token) => ({
       content: token.content,

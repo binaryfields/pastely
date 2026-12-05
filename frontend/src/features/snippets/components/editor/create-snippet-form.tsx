@@ -22,6 +22,8 @@ interface CreateSnippetFormProps {
   onSessionExpired: () => void;
   /** Link target for "My snippets" in the limit and uncertain-publish messages. */
   mySnippetsLink: React.ReactNode;
+  /** Reports whether the form holds unpublished text (PRD C-8a). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type Problem = { kind: "limit" } | { kind: "uncertain" } | { kind: "other"; message: string };
@@ -33,6 +35,7 @@ export function CreateSnippetForm({
   onPublished,
   onSessionExpired,
   mySnippetsLink,
+  onDirtyChange,
 }: CreateSnippetFormProps) {
   const form = useForm<CreateSnippetValues>({
     resolver: zodResolver(createSnippetSchema),
@@ -44,6 +47,11 @@ export function CreateSnippetForm({
   const [problem, setProblem] = useState<Problem | null>(null);
   const values = useWatch({ control: form.control });
   const contentLength = codePointLength(values.content ?? "");
+
+  const dirty = (values.title ?? "").trim() !== "" || (values.content ?? "").trim() !== "";
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   // Keep the draft in sessionStorage so it survives sign-in redirects and reloads (PRD C-8).
   useEffect(() => {

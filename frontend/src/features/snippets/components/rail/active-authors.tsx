@@ -21,7 +21,7 @@ export function ActiveAuthors({ authors, sampleSize }: ActiveAuthorsProps) {
             <Link
               to="/u/$username"
               params={{ username }}
-              className="text-foreground flex min-h-12 items-center gap-3 rounded-md text-sm no-underline hover:text-white"
+              className="text-foreground flex min-h-12 items-center gap-3 rounded-md text-sm no-underline hover:underline"
             >
               <AuthorAvatar username={username} />
               <span className="flex-1 truncate">@{username}</span>

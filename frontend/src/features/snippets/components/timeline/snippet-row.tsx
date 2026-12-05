@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { formatAbsolute, formatClock, formatCompact, formatShortDate } from "@/shared/lib/format";
 import { languageInfo } from "@/shared/lib/languages";
 import { firstLine } from "@/shared/lib/text";
@@ -14,10 +14,12 @@ interface SnippetRowProps {
   snippet: SnippetSummary;
   /** "clock" inside day groups, "date" in flat lists (PRD D-12). */
   timeFormat: "clock" | "date";
+  /** Extra row actions, such as delete on the viewer's own page (PRD D-10). */
+  actions?: ReactNode;
 }
 
 /** One row of the Stream · Log timeline (PRD §6.3, D-1). */
-export function SnippetRow({ snippet, timeFormat }: SnippetRowProps) {
+export function SnippetRow({ snippet, timeFormat, actions }: SnippetRowProps) {
   const [open, setOpen] = useState(false);
   const language = languageInfo(snippet.language);
   const time = timeFormat === "clock" ? formatClock(snippet.createdAt) : formatShortDate(snippet.createdAt);
@@ -41,7 +43,7 @@ export function SnippetRow({ snippet, timeFormat }: SnippetRowProps) {
       <Collapsible
         open={open}
         onOpenChange={setOpen}
-        className={cn("rounded-xl border", open ? "border-border bg-[#0D0D0D]" : "border-transparent")}
+        className={cn("rounded-xl border", open ? "border-border bg-row-open" : "border-transparent")}
       >
         <div className="flex items-center gap-1 pr-1 pl-3 sm:gap-2 sm:pl-4">
           <Link
@@ -59,10 +61,13 @@ export function SnippetRow({ snippet, timeFormat }: SnippetRowProps) {
               </span>
             </span>
             <span className="mt-1 flex items-baseline gap-3 text-[13px] leading-5">
-              <span className="shrink-0" style={{ color: language.color }}>
+              <span
+                className="lang-text shrink-0"
+                style={{ "--lang": language.color } as React.CSSProperties}
+              >
                 {language.label}
               </span>
-              <span className="min-w-0 flex-1 truncate font-mono text-xs text-[#8F8F8F] max-sm:invisible">
+              <span className="text-subtle min-w-0 flex-1 truncate font-mono text-xs max-sm:invisible">
                 {firstLine(snippet.excerpt)}
               </span>
               <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-right sm:w-[88px] sm:max-w-none">
@@ -70,6 +75,7 @@ export function SnippetRow({ snippet, timeFormat }: SnippetRowProps) {
               </span>
             </span>
           </Link>
+          {actions}
           <CollapsibleTrigger asChild>
             <Button variant="ghost" size="icon" aria-label={`Peek at ${snippet.title}`}>
               <ChevronDown

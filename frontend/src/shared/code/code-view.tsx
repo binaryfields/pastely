@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { withoutTrailingNewline } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
+import { useThemeMode } from "@/shared/theme/theme";
 import type { HighlightToken } from "./highlighter";
 
 /** Above these limits the block stays plain text to keep the main thread responsive (PRD §7.6). */
@@ -25,6 +26,7 @@ export function CodeView({ code: rawCode, grammar, wrap = false, className }: Co
   const lines = useMemo(() => code.split("\n"), [code]);
   const tooLarge = code.length > MAX_HIGHLIGHT_CHARS || lines.length > MAX_HIGHLIGHT_LINES;
   const [tokens, setTokens] = useState<HighlightToken[][] | null>(null);
+  const mode = useThemeMode();
 
   useEffect(() => {
     setTokens(null);
@@ -32,7 +34,7 @@ export function CodeView({ code: rawCode, grammar, wrap = false, className }: Co
     let cancelled = false;
     // Shiki loads only when a snippet is shown, never in the initial bundle (PRD §8).
     import("./highlighter")
-      .then(({ highlight }) => highlight(code, grammar))
+      .then(({ highlight }) => highlight(code, grammar, mode))
       .then((result) => {
         if (!cancelled) setTokens(result);
       })
@@ -42,7 +44,7 @@ export function CodeView({ code: rawCode, grammar, wrap = false, className }: Co
     return () => {
       cancelled = true;
     };
-  }, [code, grammar, tooLarge]);
+  }, [code, grammar, tooLarge, mode]);
 
   const gutterWidth = `calc(${String(lines.length).length}ch + 2.25rem)`;
 

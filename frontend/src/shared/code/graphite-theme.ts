@@ -63,3 +63,32 @@ export const graphiteTheme: ThemeRegistration = {
     { scope: ["invalid"], settings: { foreground: "#FF8A8A" } },
   ],
 };
+
+const LIGHT: Record<string, string> = {
+  "#8A8A8A": "#6B6B6B",
+  "#B98CFF": "#7C3AED",
+  "#4ADE80": "#15803D",
+  "#7DD3FC": "#0369A1",
+  "#FF9F6B": "#C2410C",
+  "#FACC15": "#A16207",
+  "#5EB1FF": "#1D4ED8",
+  "#EDEDED": "#111111",
+  "#FF8A8A": "#B91C1C",
+};
+
+/** The light counterpart. Every token color meets 4.5:1 on the light code panel (#FAFAFA). */
+export const graphiteLightTheme: ThemeRegistration = {
+  name: "graphite-light",
+  type: "light",
+  colors: {
+    "editor.background": "#FAFAFA",
+    "editor.foreground": "#111111",
+  },
+  tokenColors: graphiteTheme.tokenColors?.map((rule) => ({
+    ...rule,
+    settings: {
+      ...rule.settings,
+      foreground: LIGHT[rule.settings.foreground ?? ""] ?? rule.settings.foreground,
+    },
+  })),
+};

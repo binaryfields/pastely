@@ -5,6 +5,7 @@ import { useBreadcrumbTrail } from "@/shared/hooks/use-breadcrumbs";
 import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
 import { OnlineStatus } from "./online-status";
+import { ThemeToggle } from "./theme-toggle";
 
 // The menu pulls in Radix menus and popper; load it only for signed-in visitors (PRD §8).
 const UserMenu = lazy(() => import("./user-menu").then((m) => ({ default: m.UserMenu })));
@@ -45,7 +46,7 @@ export function Header() {
         {crumbs.map((crumb, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: crumbs are positional
           <Fragment key={`${crumb.label}-${index}`}>
-            <span aria-hidden="true" className="text-xl text-[#3A3A3A]">
+            <span aria-hidden="true" className="text-crumb-sep text-xl">
               /
             </span>
             {crumb.href ? (
@@ -87,6 +88,7 @@ export function Header() {
             New
           </Link>
         </Button>
+        <ThemeToggle />
         {session && (
           <Suspense fallback={<span className="flex h-11 items-center px-2">@{session.user.username}</span>}>
             <UserMenu session={session} />

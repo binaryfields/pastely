@@ -35,7 +35,7 @@ export function SnippetHeader({ snippet, language, wrap, onWrapChange, likeContr
               @{snippet.username}
             </Link>
           </span>
-          <span className="font-mono text-sm text-[#8F8F8F]">{snippet.id}</span>
+          <span className="text-subtle font-mono text-sm">{snippet.id}</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
           <div className="text-muted-foreground flex min-h-11 items-center gap-3">

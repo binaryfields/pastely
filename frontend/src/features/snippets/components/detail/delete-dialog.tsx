@@ -38,7 +38,7 @@ export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, tri
     >
       <AlertDialogTrigger asChild>
         {trigger ?? (
-          <Button variant="outline" className="text-destructive hover:text-destructive border-[#5C2424]">
+          <Button variant="outline" className="text-destructive hover:text-destructive border-danger-border">
             Delete
           </Button>
         )}
@@ -58,7 +58,7 @@ export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, tri
         <AlertDialogFooter>
           <AlertDialogCancel className="h-11">Cancel</AlertDialogCancel>
           <AlertDialogAction
-            className="bg-destructive hover:bg-destructive/90 h-11 text-black"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 h-11"
             disabled={mutation.isPending}
             onClick={(event) => {
               event.preventDefault();
