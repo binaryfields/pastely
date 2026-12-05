@@ -13,10 +13,18 @@ interface LikeToggleProps {
   onRequireSignIn: (reason?: "expired") => void;
   /** Called when the snippet has expired meanwhile (404). */
   onGone: () => void;
+  /** True while the reader's like state is still loading (PRD R-15). */
+  stateLoading?: boolean;
 }
 
 /** The pink like toggle with an optimistic update (PRD §7.5). Disabled while a request is in flight. */
-export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeToggleProps) {
+export function LikeToggle({
+  snippet,
+  signedIn,
+  onRequireSignIn,
+  onGone,
+  stateLoading = false,
+}: LikeToggleProps) {
   const mutation = useToggleLike(snippet.id);
   const online = useOnline();
 
@@ -24,7 +32,8 @@ export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeT
     <Toggle
       variant="like"
       pressed={snippet.liked}
-      disabled={mutation.isPending || !online}
+      disabled={mutation.isPending || !online || stateLoading}
+      aria-busy={stateLoading || undefined}
       onPressedChange={() => {
         if (!signedIn) {
           onRequireSignIn();

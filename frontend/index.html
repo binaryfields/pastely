@@ -8,10 +8,12 @@
     <!-- The title is the LCP element on shared links; fetch its font with the HTML (PRD §8). -->
     <link rel="preload" href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Pastely</title>
+    <!-- The Go web slice replaces this region on shared links (PRD §7.9). -->
+    <!--app-head--><title>Pastely</title><!--/app-head-->
   </head>
   <body>
     <div id="root"></div>
+    <!--app-data-->
     <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

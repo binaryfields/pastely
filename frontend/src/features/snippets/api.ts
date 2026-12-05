@@ -1,7 +1,13 @@
 import { apiRequest } from "@/shared/api/client";
 import { type ListQuery, toApiParams } from "./list-params";
 import { type SnippetDetail, type SnippetPage, toSnippetDetail, toSnippetPage } from "./model";
-import { type CreateSnippetWire, likeWireSchema, snippetPageWireSchema, snippetWireSchema } from "./wire";
+import {
+  type CreateSnippetWire,
+  likeStateWireSchema,
+  likeWireSchema,
+  snippetPageWireSchema,
+  snippetWireSchema,
+} from "./wire";
 
 export async function listSnippets(query: ListQuery, signal?: AbortSignal): Promise<SnippetPage> {
   const params = toApiParams(query);
@@ -46,4 +52,13 @@ export async function toggleLike(id: string): Promise<boolean> {
     auth: "required",
   });
   return likeWireSchema.parse(data).liked;
+}
+
+/** The caller's like and the like count, without counting a view (PRD B-28). */
+export async function getLikeState(
+  id: string,
+  signal?: AbortSignal,
+): Promise<{ liked: boolean; likes: number }> {
+  const data = await apiRequest(`/v1/snippets/${encodeURIComponent(id)}/like`, { signal });
+  return likeStateWireSchema.parse(data);
 }

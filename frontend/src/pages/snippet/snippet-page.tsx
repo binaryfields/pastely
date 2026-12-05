@@ -12,6 +12,7 @@ import {
   StatStrip,
   saveDraft,
   snippetKeys,
+  useSeededLikeState,
   useSnippet,
 } from "@/features/snippets";
 import { isApiError } from "@/shared/api/errors";
@@ -35,6 +36,7 @@ export function SnippetPage() {
   const href = useRouterState({ select: (state) => state.location.href });
   const session = useSession();
   const snippet = useSnippet(id);
+  const likeState = useSeededLikeState(id, session !== null);
   const isMobile = useIsMobile();
   const copy = useCopy();
   // Long lines are hard to read by scrolling sideways on a phone, so mobile starts wrapped (PRD R-14).
@@ -102,6 +104,7 @@ export function SnippetPage() {
       signedIn={session !== null}
       onRequireSignIn={requireSignIn}
       onGone={() => setGone(true)}
+      stateLoading={likeState.isLoading}
     />
   );
 

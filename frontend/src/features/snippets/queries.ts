@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/shared/api/errors";
 import * as api from "./api";
+import { takeInitialSnippet, wasSeeded } from "./initial-data";
 import { snippetKeys } from "./keys";
 import type { ListQuery } from "./list-params";
 import type { SnippetDetail, SnippetPage } from "./model";
@@ -22,11 +23,35 @@ export function useSnippet(id: string) {
   return useQuery({
     queryKey: snippetKeys.detail(id),
     queryFn: ({ signal }) => api.getSnippet(id, signal),
+    // A shared link's HTML carries the snippet; using it is this visit's one view (PRD R-15).
+    initialData: () => takeInitialSnippet(id),
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,
     retry: (failureCount, error) => !isApiError(error) || (error.kind === "network" && failureCount < 2),
+  });
+}
+
+/**
+ * For signed-in readers of a seeded snippet: the embedded data is anonymous (liked false), so load
+ * the real like state without counting a view and merge it into the cached snippet (PRD R-15).
+ * The like toggle stays disabled until this settles, because toggling from an unknown state
+ * could remove an existing like.
+ */
+export function useSeededLikeState(id: string, signedIn: boolean) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: [...snippetKeys.detail(id), "like-state"],
+    enabled: signedIn && wasSeeded(id),
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: async ({ signal }) => {
+      const state = await api.getLikeState(id, signal);
+      queryClient.setQueryData<SnippetDetail>(snippetKeys.detail(id), (current) =>
+        current ? { ...current, liked: state.liked, likes: state.likes } : current,
+      );
+      return state;
+    },
   });
 }
 

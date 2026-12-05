@@ -24,4 +24,4 @@ export {
   type SortKey,
 } from "./list-params";
 export type { SnippetDetail, SnippetSummary } from "./model";
-export { useSnippet, useSnippetList } from "./queries";
+export { useSeededLikeState, useSnippet, useSnippetList } from "./queries";

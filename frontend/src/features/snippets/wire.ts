@@ -23,6 +23,8 @@ export const snippetPageWireSchema = z.object({
 
 export const likeWireSchema = z.object({ liked: z.boolean() });
 
+export const likeStateWireSchema = z.object({ liked: z.boolean(), likes: z.number() });
+
 export type SnippetWire = z.infer<typeof snippetWireSchema>;
 export type SnippetPageWire = z.infer<typeof snippetPageWireSchema>;
 
