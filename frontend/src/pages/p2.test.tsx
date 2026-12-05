@@ -42,7 +42,7 @@ describe("offline (G-7)", () => {
     routes();
     renderApp("/s/s1");
     expect(await screen.findByText(/You're offline/)).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /^Like, / })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /^Like \d+ likes$/ })).toBeDisabled();
   });
 });
 

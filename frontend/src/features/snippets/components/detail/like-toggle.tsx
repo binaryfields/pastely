@@ -25,7 +25,6 @@ export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeT
       variant="like"
       pressed={snippet.liked}
       disabled={mutation.isPending || !online}
-      aria-label={snippet.liked ? `Liked, ${snippet.likes} likes` : `Like, ${snippet.likes} likes`}
       onPressedChange={() => {
         if (!signedIn) {
           onRequireSignIn();
@@ -41,8 +40,10 @@ export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeT
       }}
     >
       <Heart className={snippet.liked ? "fill-current" : undefined} />
-      {snippet.liked ? "Liked" : "Like"}
-      <span className="font-mono text-[13px] tabular-nums opacity-80">{snippet.likes}</span>
+      {snippet.liked ? "Liked" : "Like"}{" "}
+      {/* The visible text is the accessible name (WCAG 2.5.3); "likes" adds context for screen readers. */}
+      <span className="font-mono text-[13px] tabular-nums opacity-80">{snippet.likes}</span>{" "}
+      <span className="sr-only">likes</span>
     </Toggle>
   );
 }

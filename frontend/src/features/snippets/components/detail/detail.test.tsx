@@ -33,28 +33,28 @@ describe("LikeToggle", () => {
     let release: (response: Response) => void = () => {};
     mockFetch(() => new Promise<Response>((resolve) => (release = resolve)));
     const { user } = renderWithQuery(<LikeHarness />, seeded());
-    await user.click(screen.getByRole("button", { name: "Like, 4 likes" }));
-    const pressed = screen.getByRole("button", { name: "Liked, 5 likes" });
+    await user.click(screen.getByRole("button", { name: "Like 4 likes" }));
+    const pressed = screen.getByRole("button", { name: "Liked 5 likes" });
     expect(pressed).toHaveAttribute("aria-pressed", "true");
     expect(pressed).toBeDisabled();
     release(json(200, { liked: true }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Liked, 5 likes" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Liked 5 likes" })).toBeEnabled());
   });
 
   it("reconciles when another tab already liked it", async () => {
     sessionStore.signIn(mira, tokensFor("mira"));
     mockFetch(() => json(200, { liked: false }));
     const { user } = renderWithQuery(<LikeHarness />, seeded());
-    await user.click(screen.getByRole("button", { name: "Like, 4 likes" }));
-    expect(await screen.findByRole("button", { name: "Like, 4 likes" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Like 4 likes" }));
+    expect(await screen.findByRole("button", { name: "Like 4 likes" })).toBeEnabled();
   });
 
   it("rolls back on failure and never retries", async () => {
     sessionStore.signIn(mira, tokensFor("mira"));
     const { fn } = mockFetch(() => json(500, { error: "internal error" }));
     const { user } = renderWithQuery(<LikeHarness />, seeded());
-    await user.click(screen.getByRole("button", { name: "Like, 4 likes" }));
-    expect(await screen.findByRole("button", { name: "Like, 4 likes" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Like 4 likes" }));
+    expect(await screen.findByRole("button", { name: "Like 4 likes" })).toBeEnabled();
     expect(fn).toHaveBeenCalledOnce();
   });
 
@@ -65,7 +65,7 @@ describe("LikeToggle", () => {
       <LikeHarness signedIn={false} onRequireSignIn={onRequireSignIn} />,
       seeded(),
     );
-    await user.click(screen.getByRole("button", { name: "Like, 4 likes" }));
+    await user.click(screen.getByRole("button", { name: "Like 4 likes" }));
     expect(onRequireSignIn).toHaveBeenCalledOnce();
     expect(fn).not.toHaveBeenCalled();
   });

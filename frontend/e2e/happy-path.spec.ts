@@ -42,9 +42,9 @@ test("publish, browse, peek, like from another account, delete", async ({ page, 
   else await page.evaluate(() => localStorage.clear());
   await register(page, fan);
   await page.goto(snippetUrl);
-  const like = page.getByRole("button", { name: /^Like, 0 likes/ });
+  const like = page.getByRole("button", { name: /^Like 0 likes$/ });
   await like.click();
-  await expect(page.getByRole("button", { name: /^Liked, 1 likes/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Liked 1 likes$/ })).toBeVisible();
   // The compact mobile stat strip leaves out the "+1 you" note (PRD R-14).
   if (!isMobile) await expect(page.getByText("+1 you")).toBeVisible();
 
