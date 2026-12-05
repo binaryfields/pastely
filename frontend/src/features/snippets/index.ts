@@ -4,6 +4,7 @@ export { CodePanel } from "./components/detail/code-panel";
 export { DeleteDialog } from "./components/detail/delete-dialog";
 export { LikeToggle } from "./components/detail/like-toggle";
 export { SnippetHeader } from "./components/detail/snippet-header";
+export { SnippetToolbar } from "./components/detail/snippet-toolbar";
 export { StatStrip } from "./components/detail/stat-strip";
 export { CreateSnippetForm } from "./components/editor/create-snippet-form";
 export { Pagination } from "./components/pagination";

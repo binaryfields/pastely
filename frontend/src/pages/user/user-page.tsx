@@ -14,6 +14,7 @@ import {
 } from "@/features/snippets";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
+import { useIsDesktop, useIsMobile } from "@/shared/hooks/use-media-query";
 import { formatCount } from "@/shared/lib/format";
 import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
@@ -38,21 +39,20 @@ export function UserPage() {
   useDocumentTitle(isMe ? "Your snippets" : `@${username}`);
   useBreadcrumbs([{ label: `@${username}` }]);
 
+  const isMobile = useIsMobile();
+  const isDesktop = useIsDesktop();
+  const changeSort = (next: { sort: SortKey; reverse: boolean }) =>
+    navigate({
+      search: {
+        size: search.size,
+        sort: next.sort === "date" ? undefined : next.sort,
+        reverse: next.reverse || undefined,
+      },
+    });
+  const chips = <SortControls variant="chips" sort={sort} reverse={reverse} onChange={changeSort} />;
   const controls = (
     <div>
-      <SortControls
-        sort={sort}
-        reverse={reverse}
-        onChange={(next) =>
-          navigate({
-            search: {
-              size: search.size,
-              sort: next.sort === "date" ? undefined : next.sort,
-              reverse: next.reverse || undefined,
-            },
-          })
-        }
-      />
+      <SortControls sort={sort} reverse={reverse} onChange={changeSort} />
       <PageSizeControl
         value={search.size ?? DEFAULT_PAGE_SIZE}
         onChange={(size) =>
@@ -66,7 +66,7 @@ export function UserPage() {
   const grouped = sort === "date";
 
   return (
-    <ListLayout rail={<div className="max-lg:hidden">{controls}</div>}>
+    <ListLayout rail={isDesktop ? controls : null}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <AuthorAvatar username={username} className="size-11 text-lg" />
         <h1
@@ -81,7 +81,7 @@ export function UserPage() {
         )}
       </div>
 
-      <div className="mt-6 lg:hidden">{controls}</div>
+      {!isDesktop && <div className="mt-6">{isMobile ? chips : controls}</div>}
 
       {list.isPending && <ListSkeleton />}
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}

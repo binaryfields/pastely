@@ -45,12 +45,19 @@ test("publish, browse, peek, like from another account, delete", async ({ page, 
   const like = page.getByRole("button", { name: /^Like, 0 likes/ });
   await like.click();
   await expect(page.getByRole("button", { name: /^Liked, 1 likes/ })).toBeVisible();
-  await expect(page.getByText("+1 you")).toBeVisible();
+  // The compact mobile stat strip leaves out the "+1 you" note (PRD R-14).
+  if (!isMobile) await expect(page.getByText("+1 you")).toBeVisible();
 
   // The author deletes it.
   await page.evaluate(() => localStorage.clear());
   await signIn(page, author, new URL(snippetUrl).pathname);
-  await page.getByRole("button", { name: "Delete" }).click();
+  // On phones, Delete lives in the "more" menu (PRD R-14).
+  if (isMobile) {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  } else {
+    await page.getByRole("button", { name: "Delete" }).click();
+  }
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(new RegExp(`/u/${author.username}`));
   await expect(page.getByText("Snippet deleted.")).toBeVisible();

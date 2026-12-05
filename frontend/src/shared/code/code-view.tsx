@@ -119,7 +119,12 @@ export function CodeView({
                   {index + 1}
                 </span>
               )}
-              <code className={cn("pr-6", wrap ? "break-all whitespace-pre-wrap" : "whitespace-pre")}>
+              <code
+                className={cn(
+                  "pr-6",
+                  wrap ? "[overflow-wrap:anywhere] whitespace-pre-wrap" : "whitespace-pre",
+                )}
+              >
                 {tokens?.[index]
                   ? tokens[index].map((token, i) => (
                       <span

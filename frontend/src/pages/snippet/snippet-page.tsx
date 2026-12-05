@@ -8,6 +8,7 @@ import {
   DeleteDialog,
   LikeToggle,
   SnippetHeader,
+  SnippetToolbar,
   StatStrip,
   saveDraft,
   snippetKeys,
@@ -15,8 +16,11 @@ import {
 } from "@/features/snippets";
 import { isApiError } from "@/shared/api/errors";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
+import { useCopy } from "@/shared/hooks/use-copy";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
+import { isMobileNow, useIsMobile } from "@/shared/hooks/use-media-query";
 import { languageInfo } from "@/shared/lib/languages";
+import { cn } from "@/shared/lib/utils";
 import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -31,7 +35,11 @@ export function SnippetPage() {
   const href = useRouterState({ select: (state) => state.location.href });
   const session = useSession();
   const snippet = useSnippet(id);
-  const [wrap, setWrap] = useState(false);
+  const isMobile = useIsMobile();
+  const copy = useCopy();
+  // Long lines are hard to read by scrolling sideways on a phone, so mobile starts wrapped (PRD R-14).
+  const [wrap, setWrap] = useState(isMobileNow);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [gone, setGone] = useState(false);
 
   const data = snippet.data;
@@ -67,52 +75,85 @@ export function SnippetPage() {
 
   const language = languageInfo(data.language);
   const isOwner = session?.user.username === data.username;
+  const duplicate = () => {
+    saveDraft({ title: data.title, language: language.id, expiresInDays: 7, content: data.content });
+    void navigate({ to: "/new" });
+  };
+  const deleteDialog = (props: {
+    trigger?: null;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+  }) => (
+    <DeleteDialog
+      snippetId={data.id}
+      title={data.title}
+      onRequireSignIn={requireSignIn}
+      onDeleted={({ alreadyGone }) => {
+        queryClient.removeQueries({ queryKey: snippetKeys.detail(data.id) });
+        toast.success(alreadyGone ? "This snippet is already gone." : "Snippet deleted.");
+        void navigate({ to: "/u/$username", params: { username: data.username } });
+      }}
+      {...props}
+    />
+  );
+  const like = (
+    <LikeToggle
+      snippet={data}
+      signedIn={session !== null}
+      onRequireSignIn={requireSignIn}
+      onGone={() => setGone(true)}
+    />
+  );
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
       <aside className="border-hairline-soft order-2 border-t px-3.5 py-6 lg:order-1 lg:w-[380px] lg:shrink-0 lg:border-t-0 lg:border-r">
         <AuthorSidebar username={data.username} currentId={data.id} />
       </aside>
-      <main className="order-1 min-w-0 flex-1 px-4 pt-10 pb-14 sm:px-10 lg:order-2 lg:px-14">
+      <main
+        className={cn(
+          "order-1 min-w-0 flex-1 px-4 pb-14 sm:px-10 lg:order-2 lg:px-14",
+          isMobile ? "pt-0" : "pt-10",
+        )}
+      >
+        {isMobile && (
+          <SnippetToolbar
+            snippet={data}
+            language={language}
+            onDuplicate={duplicate}
+            onDelete={isOwner ? () => setDeleteOpen(true) : undefined}
+          />
+        )}
         <SnippetHeader
           snippet={data}
           language={language}
           wrap={wrap}
           onWrapChange={setWrap}
-          likeControl={
-            <LikeToggle
-              snippet={data}
-              signedIn={session !== null}
-              onRequireSignIn={requireSignIn}
-              onGone={() => setGone(true)}
-            />
-          }
+          likeControl={like}
+          compact={isMobile}
         />
-        <StatStrip snippet={data} />
-        <h2 className="mt-12 text-lg font-medium">Code</h2>
+        {isMobile && (
+          <div className="mt-4 flex gap-2">
+            {like}
+            <Button className="flex-1" onClick={() => copy(data.content)}>
+              Copy code
+            </Button>
+          </div>
+        )}
+        <StatStrip snippet={data} compact={isMobile} />
+        {!isMobile && <h2 className="mt-12 text-lg font-medium">Code</h2>}
         <CodePanel
           snippet={data}
           language={language}
           wrap={wrap}
-          onDuplicate={() => {
-            saveDraft({ title: data.title, language: language.id, expiresInDays: 7, content: data.content });
-            void navigate({ to: "/new" });
-          }}
-          ownerActions={
-            isOwner && (
-              <DeleteDialog
-                snippetId={data.id}
-                title={data.title}
-                onRequireSignIn={requireSignIn}
-                onDeleted={({ alreadyGone }) => {
-                  queryClient.removeQueries({ queryKey: snippetKeys.detail(data.id) });
-                  toast.success(alreadyGone ? "This snippet is already gone." : "Snippet deleted.");
-                  void navigate({ to: "/u/$username", params: { username: data.username } });
-                }}
-              />
-            )
-          }
+          onWrapChange={setWrap}
+          compact={isMobile}
+          onDuplicate={duplicate}
+          ownerActions={isOwner && deleteDialog({})}
         />
+        {isMobile &&
+          isOwner &&
+          deleteDialog({ trigger: null, open: deleteOpen, onOpenChange: setDeleteOpen })}
       </main>
     </div>
   );

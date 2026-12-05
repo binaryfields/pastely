@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { useIsMobile } from "@/shared/hooks/use-media-query";
 import { useOnline } from "@/shared/hooks/use-online";
 import { expiryDate, formatBytes, formatCount, formatInDays, formatWeekdayDate } from "@/shared/lib/format";
 import { languageInfo } from "@/shared/lib/languages";
@@ -56,6 +57,7 @@ export function CreateSnippetForm({
       : DEFAULTS,
   });
   const mutation = useCreateSnippet();
+  const isMobile = useIsMobile();
   const online = useOnline();
   const [problem, setProblem] = useState<Problem | null>(null);
   const values = useWatch({ control: form.control });
@@ -82,6 +84,21 @@ export function CreateSnippetForm({
     }, 300);
     return () => window.clearTimeout(id);
   }, [values.title, values.language, values.expiresInDays, values.content]);
+
+  const problemAlert = problem && (
+    <div role="alert" className="bg-muted mt-5 rounded-xl p-4 text-sm">
+      {problem.kind === "limit" && (
+        <p>
+          You've reached the limit of 1,000 snippets. Expired snippets still count toward it and can't be
+          removed yet. See {mySnippetsLink}.
+        </p>
+      )}
+      {problem.kind === "uncertain" && (
+        <p>We couldn't confirm your snippet was published. Check {mySnippetsLink} before trying again.</p>
+      )}
+      {problem.kind === "other" && <p>{problem.message}</p>}
+    </div>
+  );
 
   function publish(data: CreateSnippetValues) {
     setProblem(null);
@@ -111,7 +128,10 @@ export function CreateSnippetForm({
             void form.handleSubmit(publish)();
           }
         }}
-        className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]"
+        className={cn(
+          "grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]",
+          isMobile && "pb-28",
+        )}
       >
         <div className="flex min-w-0 flex-col gap-6">
           <FormField
@@ -210,67 +230,71 @@ export function CreateSnippetForm({
           />
         </div>
 
-        <aside aria-label="Publish" className="bg-card rounded-2xl border p-6 lg:sticky lg:top-6">
-          <h2 className="text-lg font-medium">Publish</h2>
-          <dl className="mt-5 flex flex-col gap-4">
-            <div>
-              <dt className="text-muted-foreground text-[13px]">Visibility</dt>
-              <dd className="mt-1">Public — anyone with the link</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-[13px]">Expires</dt>
-              <dd className="mt-1">
-                {formatWeekdayDate(expiryDate(new Date(), days))}{" "}
-                <span className="text-muted-foreground">· {formatInDays(days)}</span>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-[13px]">Size</dt>
-              <dd className="mt-1 font-mono text-sm">
-                {formatBytes(utf8ByteLength(content))} · {formatCount(lineCount(content))}{" "}
-                {lineCount(content) === 1 ? "line" : "lines"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-[13px]">Draft</dt>
-              <dd className="mt-1 flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={cn("size-2 rounded-full", dirty ? "bg-online" : "bg-input")}
-                />
-                {dirty ? "Saved in this tab" : "Nothing to save yet"}
-              </dd>
-            </div>
-          </dl>
+        {isMobile && problemAlert}
 
-          {problem && (
-            <div role="alert" className="bg-muted mt-5 rounded-xl p-4 text-sm">
-              {problem.kind === "limit" && (
-                <p>
-                  You've reached the limit of 1,000 snippets. Expired snippets still count toward it and can't
-                  be removed yet. See {mySnippetsLink}.
-                </p>
-              )}
-              {problem.kind === "uncertain" && (
-                <p>
-                  We couldn't confirm your snippet was published. Check {mySnippetsLink} before trying again.
-                </p>
-              )}
-              {problem.kind === "other" && <p>{problem.message}</p>}
+        {isMobile ? (
+          // Mobile (PRD C-17): a fixed bar keeps the expiry and Publish in reach while typing.
+          <div className="bg-card border-hairline-soft fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="min-w-0 flex-1 text-[13px] leading-[18px]">
+              <div>Expires {formatWeekdayDate(expiryDate(new Date(), days)).replace(/ \d{4}$/, "")}</div>
+              <div className="text-muted-foreground">Public · {formatBytes(utf8ByteLength(content))}</div>
             </div>
-          )}
+            <Button type="submit" className="px-6" disabled={mutation.isPending || !online}>
+              {mutation.isPending
+                ? "Publishing…"
+                : problem?.kind === "uncertain"
+                  ? "Publish anyway"
+                  : "Publish"}
+            </Button>
+          </div>
+        ) : (
+          <aside aria-label="Publish" className="bg-card rounded-2xl border p-6 lg:sticky lg:top-6">
+            <h2 className="text-lg font-medium">Publish</h2>
+            <dl className="mt-5 flex flex-col gap-4">
+              <div>
+                <dt className="text-muted-foreground text-[13px]">Visibility</dt>
+                <dd className="mt-1">Public — anyone with the link</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground text-[13px]">Expires</dt>
+                <dd className="mt-1">
+                  {formatWeekdayDate(expiryDate(new Date(), days))}{" "}
+                  <span className="text-muted-foreground">· {formatInDays(days)}</span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground text-[13px]">Size</dt>
+                <dd className="mt-1 font-mono text-sm">
+                  {formatBytes(utf8ByteLength(content))} · {formatCount(lineCount(content))}{" "}
+                  {lineCount(content) === 1 ? "line" : "lines"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground text-[13px]">Draft</dt>
+                <dd className="mt-1 flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-2 rounded-full", dirty ? "bg-online" : "bg-input")}
+                  />
+                  {dirty ? "Saved in this tab" : "Nothing to save yet"}
+                </dd>
+              </div>
+            </dl>
 
-          <Button type="submit" className="mt-6 w-full" disabled={mutation.isPending || !online}>
-            {mutation.isPending
-              ? "Publishing…"
-              : problem?.kind === "uncertain"
-                ? "Publish anyway"
-                : "Publish"}
-          </Button>
-          <p className="text-muted-foreground mt-3 text-center text-[13px]">
-            or press <span className="text-foreground font-mono">Ctrl/⌘ Enter</span>
-          </p>
-        </aside>
+            {!isMobile && problemAlert}
+
+            <Button type="submit" className="mt-6 w-full" disabled={mutation.isPending || !online}>
+              {mutation.isPending
+                ? "Publishing…"
+                : problem?.kind === "uncertain"
+                  ? "Publish anyway"
+                  : "Publish"}
+            </Button>
+            <p className="text-muted-foreground mt-3 text-center text-[13px]">
+              or press <span className="text-foreground font-mono">Ctrl/⌘ Enter</span>
+            </p>
+          </aside>
+        )}
       </form>
     </Form>
   );

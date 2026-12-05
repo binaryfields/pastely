@@ -12,6 +12,7 @@ import {
 } from "@/features/snippets";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
+import { useIsDesktop, useIsMobile } from "@/shared/hooks/use-media-query";
 import { formatCount } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/button";
 import { EmptyState, ErrorState } from "@/shared/ui/state";
@@ -63,6 +64,9 @@ export function ExplorePage() {
     headingRef.current?.focus();
   };
 
+  const isMobile = useIsMobile();
+  const isDesktop = useIsDesktop();
+  const chips = <SortControls variant="chips" sort={sort} reverse={reverse} onChange={changeSort} />;
   const controls = (
     <div>
       <SortControls sort={sort} reverse={reverse} onChange={changeSort} />
@@ -79,7 +83,7 @@ export function ExplorePage() {
   const grouped = sort === "date";
 
   return (
-    <ListLayout rail={<ExploreRail sortControls={<div className="max-lg:hidden">{controls}</div>} />}>
+    <ListLayout rail={<ExploreRail sortControls={isDesktop ? controls : null} />}>
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
         <h1
           ref={headingRef}
@@ -97,7 +101,7 @@ export function ExplorePage() {
         snippet without leaving the list.
       </p>
       {/* On narrow screens the rail moves below the list, so the sort controls repeat here (PRD D-14). */}
-      <div className="mt-6 lg:hidden">{controls}</div>
+      {!isDesktop && <div className="mt-6">{isMobile ? chips : controls}</div>}
 
       {list.isPending && <ListSkeleton />}
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}

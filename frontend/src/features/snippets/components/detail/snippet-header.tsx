@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
+import { formatRelative } from "@/shared/lib/format";
 import type { Language } from "@/shared/lib/languages";
 import { Switch } from "@/shared/ui/switch";
 import type { SnippetDetail } from "../../model";
@@ -10,13 +11,28 @@ interface SnippetHeaderProps {
   wrap: boolean;
   onWrapChange: (wrap: boolean) => void;
   likeControl: React.ReactNode;
+  /** Mobile (PRD R-14): Wrap and Like move elsewhere; the meta line shows the age instead of the id. */
+  compact?: boolean;
 }
 
-export function SnippetHeader({ snippet, language, wrap, onWrapChange, likeControl }: SnippetHeaderProps) {
+export function SnippetHeader({
+  snippet,
+  language,
+  wrap,
+  onWrapChange,
+  likeControl,
+  compact,
+}: SnippetHeaderProps) {
   const wrapId = useId();
   return (
     <header>
-      <h1 className="text-[40px] leading-[48px] font-semibold tracking-[-0.025em] max-sm:text-[30px] max-sm:leading-9">
+      <h1
+        className={
+          compact
+            ? "mt-5 text-[26px] leading-8 font-semibold tracking-[-0.02em]"
+            : "text-[40px] leading-[48px] font-semibold tracking-[-0.025em] max-sm:text-[30px] max-sm:leading-9"
+        }
+      >
         {snippet.title}
       </h1>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -35,15 +51,23 @@ export function SnippetHeader({ snippet, language, wrap, onWrapChange, likeContr
               @{snippet.username}
             </Link>
           </span>
-          <span className="text-subtle font-mono text-sm">{snippet.id}</span>
+          {compact ? (
+            <time dateTime={snippet.createdAt.toISOString()} className="text-muted-foreground">
+              {formatRelative(snippet.createdAt)}
+            </time>
+          ) : (
+            <span className="text-subtle font-mono text-sm">{snippet.id}</span>
+          )}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="text-muted-foreground flex min-h-11 items-center gap-3">
-            <label htmlFor={wrapId}>Wrap lines</label>
-            <Switch id={wrapId} checked={wrap} onCheckedChange={onWrapChange} />
+        {!compact && (
+          <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="text-muted-foreground flex min-h-11 items-center gap-3">
+              <label htmlFor={wrapId}>Wrap lines</label>
+              <Switch id={wrapId} checked={wrap} onCheckedChange={onWrapChange} />
+            </div>
+            {likeControl}
           </div>
-          {likeControl}
-        </div>
+        )}
       </div>
     </header>
   );

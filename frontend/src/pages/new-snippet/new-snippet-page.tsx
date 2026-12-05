@@ -1,11 +1,14 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
+import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { CreateSnippetForm, loadDraft } from "@/features/snippets";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useCopy } from "@/shared/hooks/use-copy";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
+import { useIsMobile } from "@/shared/hooks/use-media-query";
 import { expiryDate, formatDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session/store";
+import { Button } from "@/shared/ui/button";
 import { toast } from "@/shared/ui/sonner";
 
 /** /new (PRD §5.3). The route guard redirects anonymous visitors to sign-in. */
@@ -15,6 +18,7 @@ export function NewSnippetPage() {
   const copy = useCopy();
   const [initial] = useState(loadDraft);
   const [dirty, setDirty] = useState(false);
+  const isMobile = useIsMobile();
   // The page's own redirects (to the published snippet, or to sign-in when the session ended)
   // are never blocked; the draft is already saved for the second case (PRD C-8a).
   const leaving = useRef(false);
@@ -39,11 +43,32 @@ export function NewSnippetPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-10 pb-16 sm:px-10">
-      <h1 className="text-[40px] leading-[48px] font-semibold tracking-[-0.03em]">New snippet</h1>
-      <p className="text-muted-foreground mt-2 mb-8">
-        Snippets are public until they expire. Your draft is kept in this tab until you publish.
-      </p>
+    <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-10 pb-16 max-sm:pt-0 sm:px-10">
+      {isMobile ? (
+        // Mobile (PRD C-17): Close, the title, and the draft status in one bar.
+        <div className="border-hairline-soft -mx-4 mb-5 flex min-h-14 items-center gap-1 border-b pr-4 pl-1">
+          <Button asChild variant="ghost" size="icon" aria-label="Close">
+            <Link to="/">
+              <X className="size-5" />
+            </Link>
+          </Button>
+          <h1 className="flex-1 text-[17px] font-semibold">New snippet</h1>
+          <span className="text-muted-foreground flex items-center gap-1.5 text-[13px]">
+            <span
+              aria-hidden="true"
+              className={dirty ? "bg-online size-[7px] rounded-full" : "bg-input size-[7px] rounded-full"}
+            />
+            {dirty ? "Draft saved" : "Empty draft"}
+          </span>
+        </div>
+      ) : (
+        <>
+          <h1 className="text-[40px] leading-[48px] font-semibold tracking-[-0.03em]">New snippet</h1>
+          <p className="text-muted-foreground mt-2 mb-8">
+            Snippets are public until they expire. Your draft is kept in this tab until you publish.
+          </p>
+        </>
+      )}
       <CreateSnippetForm
         initial={initial}
         mySnippetsLink={mySnippets}

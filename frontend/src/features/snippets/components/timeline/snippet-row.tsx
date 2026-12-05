@@ -67,7 +67,7 @@ export function SnippetRow({ snippet, timeFormat, actions }: SnippetRowProps) {
               >
                 {language.label}
               </span>
-              <span className="text-subtle min-w-0 flex-1 truncate font-mono text-xs max-sm:invisible">
+              <span className="text-subtle min-w-0 flex-1 truncate font-mono text-xs max-sm:hidden">
                 {firstLine(snippet.excerpt)}
               </span>
               <span className="text-muted-foreground max-w-[45%] shrink-0 truncate text-right sm:w-[88px] sm:max-w-none">

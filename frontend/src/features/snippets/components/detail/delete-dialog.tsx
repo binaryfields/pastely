@@ -20,12 +20,29 @@ interface DeleteDialogProps {
   title: string;
   onDeleted: (result: { alreadyGone: boolean }) => void;
   onRequireSignIn: (reason?: "expired") => void;
+  /** A custom trigger; `null` renders none, for a dialog opened from a menu (PRD R-14). */
   trigger?: React.ReactNode;
+  /** Controlled mode, for a dialog opened from outside. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Delete with confirmation and the error states from PRD R-7a. */
-export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, trigger }: DeleteDialogProps) {
-  const [open, setOpen] = useState(false);
+export function DeleteDialog({
+  snippetId,
+  title,
+  onDeleted,
+  onRequireSignIn,
+  trigger,
+  open: openProp,
+  onOpenChange,
+}: DeleteDialogProps) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [error, setError] = useState<string | null>(null);
   const mutation = useDeleteSnippet();
   const online = useOnline();
@@ -38,13 +55,18 @@ export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, tri
         if (!next) setError(null);
       }}
     >
-      <AlertDialogTrigger asChild>
-        {trigger ?? (
-          <Button variant="outline" className="text-destructive hover:text-destructive border-danger-border">
-            Delete
-          </Button>
-        )}
-      </AlertDialogTrigger>
+      {trigger !== null && (
+        <AlertDialogTrigger asChild>
+          {trigger ?? (
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive border-danger-border"
+            >
+              Delete
+            </Button>
+          )}
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this snippet?</AlertDialogTitle>
