@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseListSearch } from "@/pages/explore/search";
 import { snippetWire } from "@/test/factories";
+import { registerSchema } from "./auth/schemas";
 import { toApiParams } from "./snippets/list-params";
 import { toSnippetPage } from "./snippets/model";
 import { summarize } from "./snippets/queries";
@@ -35,6 +36,26 @@ describe("list params", () => {
     expect(parseListSearch({ sort: "date", page: "1" })).toEqual({});
     expect(parseListSearch({ sort: "bogus", page: "-4", reverse: "nope" })).toEqual({});
     expect(parseListSearch({ page: "1e12" })).toEqual({ page: 1_000_000 });
+  });
+});
+
+describe("form rules", () => {
+  it("enforces the 72-byte password limit and code-point minimum", () => {
+    const base = { email: "a@b.co", username: "mira" };
+    expect(registerSchema.safeParse({ ...base, password: "a".repeat(72) }).success).toBe(true);
+    expect(registerSchema.safeParse({ ...base, password: "a".repeat(73) }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, password: "é".repeat(37) }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, password: "😀😀😀😀😀😀😀" }).success).toBe(false);
+  });
+
+  it("limits email and username length", () => {
+    const longEmail = `${"a".repeat(45)}@b.com`;
+    expect(
+      registerSchema.safeParse({ email: longEmail, username: "mira", password: "12345678" }).success,
+    ).toBe(false);
+    expect(registerSchema.safeParse({ email: "a@b.co", username: "ab", password: "12345678" }).success).toBe(
+      false,
+    );
   });
 });
 

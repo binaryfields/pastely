@@ -1,7 +1,11 @@
-import { Link, useRouter } from "@tanstack/react-router";
-import { Fragment } from "react";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { Fragment, lazy, Suspense } from "react";
 import { useBreadcrumbTrail } from "@/shared/hooks/use-breadcrumbs";
+import { useSession } from "@/shared/session/store";
 import { OnlineStatus } from "./online-status";
+
+// The menu pulls in Radix menus and popper; load it only for signed-in visitors (PRD §8).
+const UserMenu = lazy(() => import("./user-menu").then((m) => ({ default: m.UserMenu })));
 
 export function Logo() {
   return (
@@ -24,7 +28,9 @@ export function Logo() {
 }
 
 export function Header() {
+  const session = useSession();
   const crumbs = useBreadcrumbTrail();
+  const href = useRouterState({ select: (state) => state.location.href });
   const router = useRouter();
 
   return (
@@ -61,7 +67,23 @@ export function Header() {
         ))}
       </nav>
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
-        <OnlineStatus />
+        <span className="max-sm:hidden">
+          <OnlineStatus />
+        </span>
+        {!session && (
+          <Link
+            to="/login"
+            search={{ next: href }}
+            className="text-foreground flex h-11 items-center px-1 text-sm no-underline"
+          >
+            Sign in
+          </Link>
+        )}
+        {session && (
+          <Suspense fallback={<span className="flex h-11 items-center px-2">@{session.user.username}</span>}>
+            <UserMenu session={session} />
+          </Suspense>
+        )}
       </div>
     </header>
   );

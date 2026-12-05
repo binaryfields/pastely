@@ -4,14 +4,21 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
+  redirect,
 } from "@tanstack/react-router";
 import { parseListSearch } from "@/pages/explore/search";
 import { NotFoundPage } from "@/pages/not-found/not-found-page";
+import { safeNext } from "@/shared/lib/redirect";
+import { sessionStore } from "@/shared/session/store";
 import { RootLayout } from "./layout/root-layout";
 import { RouteError } from "./layout/route-error";
 
 interface RouterContext {
   queryClient: QueryClient;
+}
+
+function parseNext(search: Record<string, unknown>): { next?: string } {
+  return typeof search.next === "string" && search.next !== "" ? { next: search.next } : {};
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -40,7 +47,28 @@ const snippetRoute = createRoute({
   component: lazyRouteComponent(() => import("@/pages/snippet/snippet-page"), "SnippetPage"),
 });
 
-const routeTree = rootRoute.addChildren([exploreRoute, userRoute, snippetRoute]);
+/** Signed-in visitors skip the auth pages (PRD §6.1). */
+const redirectIfSignedIn = ({ search }: { search: { next?: string } }) => {
+  if (sessionStore.get()) throw redirect({ href: safeNext(search.next) });
+};
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  validateSearch: parseNext,
+  beforeLoad: redirectIfSignedIn,
+  component: lazyRouteComponent(() => import("@/pages/login/login-page"), "LoginPage"),
+});
+
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/register",
+  validateSearch: parseNext,
+  beforeLoad: redirectIfSignedIn,
+  component: lazyRouteComponent(() => import("@/pages/register/register-page"), "RegisterPage"),
+});
+
+const routeTree = rootRoute.addChildren([exploreRoute, userRoute, snippetRoute, loginRoute, registerRoute]);
 
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({
