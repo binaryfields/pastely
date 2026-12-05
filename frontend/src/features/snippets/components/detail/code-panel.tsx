@@ -9,6 +9,9 @@ interface CodePanelProps {
   snippet: SnippetDetail;
   language: Language;
   wrap: boolean;
+  onDuplicate: () => void;
+  /** Rendered after the other actions for the owner (PRD R-7). */
+  ownerActions?: React.ReactNode;
 }
 
 function download(snippet: SnippetDetail, language: Language) {
@@ -21,7 +24,7 @@ function download(snippet: SnippetDetail, language: Language) {
   URL.revokeObjectURL(url);
 }
 
-export function CodePanel({ snippet, language, wrap }: CodePanelProps) {
+export function CodePanel({ snippet, language, wrap, onDuplicate, ownerActions }: CodePanelProps) {
   const copy = useCopy();
   return (
     <section
@@ -43,6 +46,10 @@ export function CodePanel({ snippet, language, wrap }: CodePanelProps) {
           <Button variant="outline" onClick={() => download(snippet, language)}>
             Download
           </Button>
+          <Button variant="outline" onClick={onDuplicate}>
+            Duplicate
+          </Button>
+          {ownerActions}
         </div>
       </div>
       <CodeView code={snippet.content} grammar={language.shiki} wrap={wrap} className="pb-4" />

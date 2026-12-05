@@ -1,7 +1,9 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { Fragment, lazy, Suspense } from "react";
 import { useBreadcrumbTrail } from "@/shared/hooks/use-breadcrumbs";
 import { useSession } from "@/shared/session/store";
+import { Button } from "@/shared/ui/button";
 import { OnlineStatus } from "./online-status";
 
 // The menu pulls in Radix menus and popper; load it only for signed-in visitors (PRD §8).
@@ -79,6 +81,12 @@ export function Header() {
             Sign in
           </Link>
         )}
+        <Button asChild variant="outline">
+          <Link to="/new" className="no-underline">
+            <Plus />
+            New
+          </Link>
+        </Button>
         {session && (
           <Suspense fallback={<span className="flex h-11 items-center px-2">@{session.user.username}</span>}>
             <UserMenu session={session} />

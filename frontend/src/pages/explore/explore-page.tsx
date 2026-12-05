@@ -73,7 +73,9 @@ export function ExplorePage() {
             </Link>
           </ListEmpty>
         ) : (
-          <ListEmpty title="Nothing here yet" />
+          <ListEmpty title="Nothing here yet">
+            <Link to="/new">Paste the first snippet</Link>
+          </ListEmpty>
         ))}
       {list.data && list.data.items.length > 0 && (
         <div aria-busy={list.isPlaceholderData} className={list.isPlaceholderData ? "opacity-60" : undefined}>

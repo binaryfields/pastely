@@ -1,22 +1,39 @@
-import { Link, useParams } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { AuthorSidebar, CodePanel, SnippetHeader, StatStrip, useSnippet } from "@/features/snippets";
+import {
+  AuthorSidebar,
+  CodePanel,
+  DeleteDialog,
+  LikeToggle,
+  SnippetHeader,
+  StatStrip,
+  saveDraft,
+  snippetKeys,
+  useSnippet,
+} from "@/features/snippets";
 import { describeError, isApiError } from "@/shared/api/errors";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
 import { languageInfo } from "@/shared/lib/languages";
+import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { toast } from "@/shared/ui/sonner";
 
-/** /s/:id (PRD §5.1, §6.3), read-only until accounts and writing land. */
+/** /s/:id (PRD §5.1, §6.3). */
 export function SnippetPage() {
   const { id } = useParams({ from: "/s/$id" });
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const href = useRouterState({ select: (state) => state.location.href });
+  const session = useSession();
   const snippet = useSnippet(id);
   const [wrap, setWrap] = useState(false);
+  const [gone, setGone] = useState(false);
 
   const data = snippet.data;
-  const notFound = isApiError(snippet.error, "notFound");
-  useDocumentTitle(notFound ? "Not found" : data?.title);
+  useDocumentTitle(gone || isApiError(snippet.error, "notFound") ? "Not found" : data?.title);
   useBreadcrumbs(
     data
       ? [
@@ -26,7 +43,9 @@ export function SnippetPage() {
       : [],
   );
 
-  if (notFound) return <GoneState />;
+  const requireSignIn = () => void navigate({ to: "/login", search: { next: href } });
+
+  if (gone || isApiError(snippet.error, "notFound")) return <GoneState />;
 
   if (snippet.isError) {
     return (
@@ -50,6 +69,7 @@ export function SnippetPage() {
   }
 
   const language = languageInfo(data.language);
+  const isOwner = session?.user.username === data.username;
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
@@ -62,11 +82,40 @@ export function SnippetPage() {
           language={language}
           wrap={wrap}
           onWrapChange={setWrap}
-          likeControl={null}
+          likeControl={
+            <LikeToggle
+              snippet={data}
+              signedIn={session !== null}
+              onRequireSignIn={requireSignIn}
+              onGone={() => setGone(true)}
+            />
+          }
         />
         <StatStrip snippet={data} />
         <h2 className="mt-12 text-lg font-medium">Code</h2>
-        <CodePanel snippet={data} language={language} wrap={wrap} />
+        <CodePanel
+          snippet={data}
+          language={language}
+          wrap={wrap}
+          onDuplicate={() => {
+            saveDraft({ title: data.title, language: language.id, expiresInDays: 7, content: data.content });
+            void navigate({ to: "/new" });
+          }}
+          ownerActions={
+            isOwner && (
+              <DeleteDialog
+                snippetId={data.id}
+                title={data.title}
+                onRequireSignIn={requireSignIn}
+                onDeleted={({ alreadyGone }) => {
+                  queryClient.removeQueries({ queryKey: snippetKeys.detail(data.id) });
+                  toast.success(alreadyGone ? "This snippet is already gone." : "Snippet deleted.");
+                  void navigate({ to: "/u/$username", params: { username: data.username } });
+                }}
+              />
+            )
+          }
+        />
       </main>
     </div>
   );
@@ -77,9 +126,14 @@ function GoneState() {
     <main className="mx-auto flex max-w-lg flex-1 flex-col items-start justify-center gap-4 px-6 py-16">
       <h1 className="text-3xl font-semibold tracking-tight">This snippet doesn't exist or has expired</h1>
       <p className="text-muted-foreground">Snippets on Pastely expire after the time their author chose.</p>
-      <Button asChild>
-        <Link to="/">Explore snippets</Link>
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button asChild>
+          <Link to="/">Explore snippets</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/new">Create a snippet</Link>
+        </Button>
+      </div>
     </main>
   );
 }

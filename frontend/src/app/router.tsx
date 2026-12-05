@@ -47,6 +47,15 @@ const snippetRoute = createRoute({
   component: lazyRouteComponent(() => import("@/pages/snippet/snippet-page"), "SnippetPage"),
 });
 
+const newSnippetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/new",
+  beforeLoad: ({ location }) => {
+    if (!sessionStore.get()) throw redirect({ to: "/login", search: { next: location.href } });
+  },
+  component: lazyRouteComponent(() => import("@/pages/new-snippet/new-snippet-page"), "NewSnippetPage"),
+});
+
 /** Signed-in visitors skip the auth pages (PRD §6.1). */
 const redirectIfSignedIn = ({ search }: { search: { next?: string } }) => {
   if (sessionStore.get()) throw redirect({ href: safeNext(search.next) });
@@ -68,7 +77,14 @@ const registerRoute = createRoute({
   component: lazyRouteComponent(() => import("@/pages/register/register-page"), "RegisterPage"),
 });
 
-const routeTree = rootRoute.addChildren([exploreRoute, userRoute, snippetRoute, loginRoute, registerRoute]);
+const routeTree = rootRoute.addChildren([
+  exploreRoute,
+  userRoute,
+  snippetRoute,
+  newSnippetRoute,
+  loginRoute,
+  registerRoute,
+]);
 
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({

@@ -1,0 +1,46 @@
+import { Heart } from "lucide-react";
+import { describeError, isApiError } from "@/shared/api/errors";
+import { toast } from "@/shared/ui/sonner";
+import { Toggle } from "@/shared/ui/toggle";
+import type { SnippetDetail } from "../../model";
+import { useToggleLike } from "../../queries";
+
+interface LikeToggleProps {
+  snippet: SnippetDetail;
+  signedIn: boolean;
+  /** Called for anonymous users and when the session has expired (PRD R-6, A-8). */
+  onRequireSignIn: () => void;
+  /** Called when the snippet has expired meanwhile (404). */
+  onGone: () => void;
+}
+
+/** The pink like toggle with an optimistic update (PRD §7.5). Disabled while a request is in flight. */
+export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeToggleProps) {
+  const mutation = useToggleLike(snippet.id);
+
+  return (
+    <Toggle
+      variant="like"
+      pressed={snippet.liked}
+      disabled={mutation.isPending}
+      aria-label={snippet.liked ? `Liked, ${snippet.likes} likes` : `Like, ${snippet.likes} likes`}
+      onPressedChange={() => {
+        if (!signedIn) {
+          onRequireSignIn();
+          return;
+        }
+        mutation.mutate(undefined, {
+          onError: (error) => {
+            if (isApiError(error, "unauthorized")) onRequireSignIn();
+            else if (isApiError(error, "notFound")) onGone();
+            else toast.error(describeError(error));
+          },
+        });
+      }}
+    >
+      <Heart className={snippet.liked ? "fill-current" : undefined} />
+      {snippet.liked ? "Liked" : "Like"}
+      <span className="font-mono text-[13px] tabular-nums opacity-80">{snippet.likes}</span>
+    </Toggle>
+  );
+}

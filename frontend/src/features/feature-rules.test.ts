@@ -5,6 +5,7 @@ import { registerSchema } from "./auth/schemas";
 import { toApiParams } from "./snippets/list-params";
 import { toSnippetPage } from "./snippets/model";
 import { summarize } from "./snippets/queries";
+import { createSnippetSchema } from "./snippets/schemas";
 import { snippetPageWireSchema } from "./snippets/wire";
 
 describe("list params", () => {
@@ -56,6 +57,14 @@ describe("form rules", () => {
     expect(registerSchema.safeParse({ email: "a@b.co", username: "ab", password: "12345678" }).success).toBe(
       false,
     );
+  });
+
+  it("counts titles in code points and rejects blank content", () => {
+    const base = { language: "plaintext", expiresInDays: 7, content: "x" };
+    expect(createSnippetSchema.safeParse({ ...base, title: "😀".repeat(100) }).success).toBe(true);
+    expect(createSnippetSchema.safeParse({ ...base, title: "😀".repeat(101) }).success).toBe(false);
+    expect(createSnippetSchema.safeParse({ ...base, title: "t", content: "  \n " }).success).toBe(false);
+    expect(createSnippetSchema.safeParse({ ...base, title: "t", expiresInDays: 0 }).success).toBe(false);
   });
 });
 

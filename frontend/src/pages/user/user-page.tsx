@@ -80,7 +80,9 @@ export function UserPage() {
         list.data.items.length === 0 &&
         page <= 1 &&
         (isMe ? (
-          <ListEmpty title="You haven't published anything yet" />
+          <ListEmpty title="You haven't published anything yet">
+            <Link to="/new">Paste your first snippet</Link>
+          </ListEmpty>
         ) : (
           <ListEmpty title={`No snippets from @${username} yet`}>Usernames are case-sensitive.</ListEmpty>
         ))}
