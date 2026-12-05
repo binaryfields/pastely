@@ -41,3 +41,39 @@ export function text(status: number, body: string): Response {
 export function networkError(): Response {
   throw new TypeError("Failed to fetch");
 }
+
+type Route = [
+  method: string,
+  pattern: RegExp,
+  respond: (call: Call, url: URL) => Response | Promise<Response>,
+];
+
+/** Routes fetch calls by method and URL pattern, for screens that fire several requests. */
+export function routeFetch(...routes: Route[]) {
+  const calls: Call[] = [];
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    const call: Call = {
+      url: String(input),
+      method: init?.method ?? "GET",
+      authorization: headers.get("Authorization"),
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    };
+    calls.push(call);
+    const url = new URL(call.url, "http://localhost");
+    const route = routes.find(([method, pattern]) => method === call.method && pattern.test(url.pathname));
+    if (!route) throw new Error(`Unexpected fetch: ${call.method} ${call.url}`);
+    return route[2](call, url);
+  });
+  vi.stubGlobal("fetch", fn);
+  return { calls, fn };
+}
+
+export function pageOf(items: unknown[], url?: URL, total = items.length) {
+  return json(200, {
+    items,
+    total_count: total,
+    page: Number(url?.searchParams.get("page") ?? 1),
+    page_size: Number(url?.searchParams.get("page_size") ?? 20),
+  });
+}
