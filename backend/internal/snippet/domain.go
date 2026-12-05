@@ -32,6 +32,11 @@ type CreateSnippetInput struct {
 	Language  string
 }
 
+type LikeState struct {
+	Liked bool
+	Likes int64
+}
+
 type SnippetDetail struct {
 	View  *SnippetWithAuthor
 	Likes int64

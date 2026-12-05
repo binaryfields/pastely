@@ -178,3 +178,65 @@ func TestDeleteSnippet(t *testing.T) {
 		mockRepo.AssertExpectations(t)
 	})
 }
+
+func TestGetSnippetWithoutView(t *testing.T) {
+	mockRepo := new(SnippetRepositoryMock)
+	snippetService := NewService(mockRepo, clocktest.NewMock(time.Now()), &idtest.Mock{ID: "test-id"})
+	testSnippet := testSnippetWithAuthor("test-id", "Test Title", "Test Content", 1, "testuser")
+
+	mockRepo.On("ByIDWithAuthor", mock.Anything, "test-id").Return(testSnippet, nil).Once()
+	mockRepo.On("CountLikes", mock.Anything, "test-id").Return(int64(2), nil).Once()
+
+	result, err := snippetService.GetSnippetWithoutView(context.Background(), "test-id")
+
+	assert.NoError(t, err)
+	assert.Equal(t, int64(2), result.Likes)
+	mockRepo.AssertNotCalled(t, "IncrementViews", mock.Anything, mock.Anything)
+	mockRepo.AssertExpectations(t)
+}
+
+func TestGetLikeState(t *testing.T) {
+	newService := func() (*Service, *SnippetRepositoryMock) {
+		mockRepo := new(SnippetRepositoryMock)
+		return NewService(mockRepo, clocktest.NewMock(time.Now()), &idtest.Mock{ID: "test-id"}), mockRepo
+	}
+	stored := &Snippet{ID: "test-id", UserID: 2, ExpiresAt: time.Now().Add(time.Hour)}
+
+	t.Run("anonymous callers get the count, not liked, and no view is counted", func(t *testing.T) {
+		svc, mockRepo := newService()
+		mockRepo.On("ByID", mock.Anything, "test-id").Return(stored, nil).Once()
+		mockRepo.On("CountLikes", mock.Anything, "test-id").Return(int64(5), nil).Once()
+
+		state, err := svc.GetLikeState(context.Background(), "test-id")
+
+		assert.NoError(t, err)
+		assert.Equal(t, &LikeState{Liked: false, Likes: 5}, state)
+		mockRepo.AssertNotCalled(t, "HasLiked", mock.Anything, mock.Anything, mock.Anything)
+		mockRepo.AssertNotCalled(t, "IncrementViews", mock.Anything, mock.Anything)
+		mockRepo.AssertExpectations(t)
+	})
+
+	t.Run("signed-in callers get their own like", func(t *testing.T) {
+		svc, mockRepo := newService()
+		ctx := authctx.WithPrincipal(context.Background(), authctx.Principal{UserID: 7, Role: authctx.RoleUser})
+		mockRepo.On("ByID", mock.Anything, "test-id").Return(stored, nil).Once()
+		mockRepo.On("CountLikes", mock.Anything, "test-id").Return(int64(5), nil).Once()
+		mockRepo.On("HasLiked", mock.Anything, "test-id", int64(7)).Return(true, nil).Once()
+
+		state, err := svc.GetLikeState(ctx, "test-id")
+
+		assert.NoError(t, err)
+		assert.Equal(t, &LikeState{Liked: true, Likes: 5}, state)
+		mockRepo.AssertExpectations(t)
+	})
+
+	t.Run("missing or expired snippets are not found", func(t *testing.T) {
+		svc, mockRepo := newService()
+		mockRepo.On("ByID", mock.Anything, "gone").Return(nil, ErrNotFound).Once()
+
+		state, err := svc.GetLikeState(context.Background(), "gone")
+
+		assert.Nil(t, state)
+		assert.True(t, errors.Is(err, ErrNotFound))
+	})
+}

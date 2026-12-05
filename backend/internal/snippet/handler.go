@@ -18,6 +18,7 @@ func RegisterRoutes(mux *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /v1/snippets", h.List)
 	mux.HandleFunc("GET /v1/snippets/{id}", h.Get)
 	mux.HandleFunc("GET /v1/users/{username}/snippets", h.ListByUsername)
+	mux.HandleFunc("GET /v1/snippets/{id}/like", h.GetLikeState)
 	mux.HandleFunc("POST /v1/snippets", h.Create)
 	mux.HandleFunc("DELETE /v1/snippets/{id}", h.Delete)
 	mux.HandleFunc("POST /v1/snippets/{id}/like", h.ToggleLike)
@@ -66,6 +67,21 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.Json(w, http.StatusOK, toSnippetResponseFromDetail(detail))
+}
+
+// GetLikeState returns the like count and the caller's like without counting a view, so a page
+// rendered from injected data can show the reader's own like (PRD B-28).
+func (h *Handler) GetLikeState(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	state, err := h.service.GetLikeState(r.Context(), id)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+
+	response := toLikeStateResponse(state)
+	httpx.Json(w, http.StatusOK, response)
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {

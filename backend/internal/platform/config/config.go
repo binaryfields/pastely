@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"time"
 
@@ -44,10 +45,19 @@ type JWTConfig struct {
 	RefreshExpiry time.Duration `yaml:"refresh_expiry"`
 }
 
+// WebConfig turns on serving the built frontend (PRD §7.9). Dir is the frontend's dist directory;
+// PublicURL is the site's absolute origin for canonical and Open Graph URLs. Empty Dir keeps the
+// API-only behavior.
+type WebConfig struct {
+	Dir       string `yaml:"dir"`
+	PublicURL string `yaml:"public_url"`
+}
+
 type Config struct {
 	Server   ServerConfig   `yaml:"server"`
 	Database DatabaseConfig `yaml:"database"`
 	Auth     JWTConfig      `yaml:"auth"`
+	Web      WebConfig      `yaml:"web"`
 }
 
 func Load(path string) (*Config, error) {
@@ -89,6 +99,12 @@ func (c *Config) applyEnvOverrides() {
 	}
 	if v := os.Getenv("PASTELY_JWT_SECRET"); v != "" {
 		c.Auth.Secret = v
+	}
+	if v := os.Getenv("PASTELY_WEB_DIR"); v != "" {
+		c.Web.Dir = v
+	}
+	if v := os.Getenv("PASTELY_PUBLIC_URL"); v != "" {
+		c.Web.PublicURL = v
 	}
 }
 
@@ -147,6 +163,12 @@ func (c *Config) validate() error {
 	}
 	if c.Auth.Secret == "" {
 		return fmt.Errorf("Auth secret cannot be empty")
+	}
+	if c.Web.Dir != "" {
+		u, err := url.Parse(c.Web.PublicURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("web public_url must be an absolute http(s) URL when web dir is set")
+		}
 	}
 	if c.Auth.AccessExpiry <= 0 {
 		return fmt.Errorf("Auth expiry must be positive")

@@ -11,6 +11,11 @@ database:
   database: pastely
   ssl_mode: disable # Options: disable, require, verify-ca, verify-full
 
+# Serve the built frontend and inject shared snippets into /s/{id} (optional).
+# web:
+#   dir: ../frontend/dist
+#   public_url: "http://localhost:8000"
+
 auth:
   issuer: "pastely"
   secret: "your-secret-key-here"

@@ -118,26 +118,38 @@ func (s *Service) CleanupExpired(ctx context.Context) (int, error) {
 	return int(count), nil
 }
 
-func (s *Service) GetSnippet(ctx context.Context, snippetID string) (*SnippetDetail, error) {
-	view, err := s.repo.ByIDWithAuthor(ctx, snippetID)
-	if err != nil {
+// GetLikeState returns the like count and whether the caller likes the snippet, without counting
+// a view. Anonymous callers get Liked false.
+func (s *Service) GetLikeState(ctx context.Context, snippetID string) (*LikeState, error) {
+	if _, err := s.repo.ByID(ctx, snippetID); err != nil {
 		return nil, err
 	}
 
-	if s.clock.Now().After(view.ExpiresAt) {
-		return nil, ErrNotFound
+	likes, err := s.repo.CountLikes(ctx, snippetID)
+	if err != nil {
+		return nil, fmt.Errorf("count likes: %w", err)
 	}
-
-	s.repo.IncrementViews(ctx, snippetID)
-
-	likeCount, _ := s.repo.CountLikes(ctx, snippetID)
 
 	var liked bool
 	if p, ok := authctx.FromContext(ctx); ok {
-		liked, _ = s.repo.HasLiked(ctx, snippetID, p.UserID)
+		liked, err = s.repo.HasLiked(ctx, snippetID, p.UserID)
+		if err != nil {
+			return nil, fmt.Errorf("check like status: %w", err)
+		}
 	}
 
-	return &SnippetDetail{View: view, Likes: likeCount, Liked: liked}, nil
+	return &LikeState{Liked: liked, Likes: likes}, nil
+}
+
+// GetSnippet returns a snippet and counts a view.
+func (s *Service) GetSnippet(ctx context.Context, snippetID string) (*SnippetDetail, error) {
+	return s.getSnippet(ctx, snippetID, true)
+}
+
+// GetSnippetWithoutView returns a snippet without counting a view, for link-preview crawlers and
+// HEAD requests.
+func (s *Service) GetSnippetWithoutView(ctx context.Context, snippetID string) (*SnippetDetail, error) {
+	return s.getSnippet(ctx, snippetID, false)
 }
 
 func (s *Service) ListSnippets(ctx context.Context, username string, params page.Params, sort page.Sort) (*page.Page[*SnippetWithAuthor], error) {
@@ -178,4 +190,28 @@ func (s *Service) checkSnippetLimit(ctx context.Context, userID int64) error {
 	}
 
 	return nil
+}
+
+func (s *Service) getSnippet(ctx context.Context, snippetID string, countView bool) (*SnippetDetail, error) {
+	view, err := s.repo.ByIDWithAuthor(ctx, snippetID)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.clock.Now().After(view.ExpiresAt) {
+		return nil, ErrNotFound
+	}
+
+	if countView {
+		s.repo.IncrementViews(ctx, snippetID)
+	}
+
+	likeCount, _ := s.repo.CountLikes(ctx, snippetID)
+
+	var liked bool
+	if p, ok := authctx.FromContext(ctx); ok {
+		liked, _ = s.repo.HasLiked(ctx, snippetID, p.UserID)
+	}
+
+	return &SnippetDetail{View: view, Likes: likeCount, Liked: liked}, nil
 }

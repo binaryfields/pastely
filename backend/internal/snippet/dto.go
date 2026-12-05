@@ -19,6 +19,11 @@ type LikeResponse struct {
 	Liked bool `json:"liked"`
 }
 
+type LikeStateResponse struct {
+	Liked bool  `json:"liked"`
+	Likes int64 `json:"likes"`
+}
+
 type SnippetResponse struct {
 	ID        string    `json:"id"`
 	Username  string    `json:"username"`
@@ -52,6 +57,10 @@ func toCreateSnippetInput(req CreateSnippetRequest) CreateSnippetInput {
 
 func toLikeResponse(liked bool) LikeResponse {
 	return LikeResponse{Liked: liked}
+}
+
+func toLikeStateResponse(state *LikeState) LikeStateResponse {
+	return LikeStateResponse{Liked: state.Liked, Likes: state.Likes}
 }
 
 func toSnippetPageResponse(p *page.Page[*SnippetWithAuthor]) SnippetPageResponse {

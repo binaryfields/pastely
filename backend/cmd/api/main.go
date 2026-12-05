@@ -14,6 +14,7 @@ import (
 	"pastely/internal/platform/httpx"
 	"pastely/internal/platform/httpx/middleware"
 	"pastely/internal/snippet"
+	"pastely/internal/web"
 )
 
 func main() {
@@ -34,6 +35,9 @@ func main() {
 	router := http.NewServeMux()
 	auth.RegisterRoutes(router, auth.NewHandler(container.AuthService))
 	snippet.RegisterRoutes(router, snippet.NewHandler(container.SnippetService))
+	if container.WebHandler != nil {
+		web.RegisterRoutes(router, container.WebHandler)
+	}
 
 	wrappedRoutes := middleware.Chain(
 		middleware.CORS,
