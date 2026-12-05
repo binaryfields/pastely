@@ -22,6 +22,16 @@ export function formatCount(value: number): string {
   return countFormat.format(value);
 }
 
+/** The noun for a count: plural("snippet", 1) is "snippet", plural("person", 2, "people") is "people". */
+export function plural(one: string, count: number, many = `${one}s`): string {
+  return count === 1 ? one : many;
+}
+
+/** A count with its noun: "1 snippet", "1,204 snippets". */
+export function formatQuantity(count: number, one: string, many?: string): string {
+  return `${formatCount(count)} ${plural(one, count, many)}`;
+}
+
 /** 12.4k style, used where space is tight. */
 export function formatCompact(value: number): string {
   return value < 10_000 ? countFormat.format(value) : compactFormat.format(value).toLowerCase();

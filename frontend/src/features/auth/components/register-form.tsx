@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { PasswordInput } from "@/shared/components/password-input";
 import { codePointLength, utf8ByteLength } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -18,7 +19,6 @@ import {
 import { Input } from "@/shared/ui/input";
 import { register } from "../api";
 import { type RegisterValues, registerSchema } from "../schemas";
-import { PasswordInput } from "./password-input";
 
 interface RegisterFormProps {
   onSuccess: () => void;

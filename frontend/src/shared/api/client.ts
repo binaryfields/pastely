@@ -25,7 +25,6 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 const REFRESH_MARGIN_MS = 60_000;
 
 let inflightRefresh: Promise<Session | null> | null = null;
@@ -116,7 +115,7 @@ async function send(
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
   try {
-    return await fetch(`${BASE_URL}${path}`, {
+    return await fetch(path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

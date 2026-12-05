@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { formatBytes, formatCompact, formatRelative } from "@/shared/lib/format";
+import { formatBytes, formatCompact, formatQuantity, formatRelative } from "@/shared/lib/format";
 import { languageInfo } from "@/shared/lib/languages";
 import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { Toggle } from "@/shared/ui/toggle";
 import { SORT_KEYS, SORT_LABELS, type SortKey } from "../../list-params";
 import { useSnippetList } from "../../queries";
 
@@ -21,23 +22,22 @@ export function AuthorSidebar({ username, currentId }: AuthorSidebarProps) {
     <nav aria-label={`More from @${username}`}>
       <div className="flex items-baseline gap-2.5 px-2.5">
         <h2 className="text-[17px] font-medium">More from @{username}</h2>
-        {list.data && <span className="text-muted-foreground text-sm">{list.data.total} snippets</span>}
+        {list.data && (
+          <span className="text-muted-foreground text-sm">{formatQuantity(list.data.total, "snippet")}</span>
+        )}
       </div>
       <fieldset className="mt-4 flex flex-wrap gap-1 px-1.5">
         <legend className="sr-only">Sort</legend>
         {SORT_KEYS.map((key) => (
-          <button
+          <Toggle
             key={key}
-            type="button"
-            aria-pressed={sort === key}
-            onClick={() => setSort(key)}
-            className={cn(
-              "flex h-11 items-center rounded-[10px] px-3.5 text-sm",
-              sort === key ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
+            variant="pill"
+            className="px-3.5"
+            pressed={sort === key}
+            onPressedChange={() => setSort(key)}
           >
             {SORT_LABELS[key]}
-          </button>
+          </Toggle>
         ))}
       </fieldset>
       {list.isPending && (

@@ -12,6 +12,10 @@ const toggleVariants = cva(
         outline: "border-input hover:bg-accent hover:text-accent-foreground border bg-transparent",
         /** Pastely: the like toggle, pink when pressed (PRD §7.1.1). */
         like: "border-input text-foreground hover:bg-accent data-[state=on]:border-like-border data-[state=on]:bg-like-surface data-[state=on]:text-like hover:data-[state=on]:bg-like-surface border bg-transparent",
+        /** Pastely: one option in a row of choices (sort, page size); filled when pressed. */
+        pill: "text-muted-foreground hover:text-foreground data-[state=on]:bg-secondary hover:data-[state=on]:bg-secondary data-[state=on]:text-foreground font-normal transition-colors hover:bg-transparent",
+        /** Pastely: a bordered, rounded pill for mobile rows (PRD D-15). */
+        chip: "text-muted-foreground data-[state=on]:bg-secondary hover:data-[state=on]:bg-secondary data-[state=on]:text-foreground border font-normal transition-colors hover:bg-transparent data-[state=on]:border-transparent",
       },
       size: {
         default: "h-11 min-w-11 rounded-[10px] px-4",

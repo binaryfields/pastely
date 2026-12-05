@@ -1,14 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { describeError, isApiError } from "@/shared/api/errors";
+import { isApiError } from "@/shared/api/errors";
+import { CodeTextarea } from "@/shared/code/code-textarea";
+import { Segmented } from "@/shared/components/segmented";
 import { useIsMobile } from "@/shared/hooks/use-media-query";
 import { useOnline } from "@/shared/hooks/use-online";
-import { expiryDate, formatBytes, formatCount, formatInDays, formatWeekdayDate } from "@/shared/lib/format";
+import { formatCount } from "@/shared/lib/format";
 import { languageInfo } from "@/shared/lib/languages";
-import { codePointLength, lineCount, slugify, utf8ByteLength } from "@/shared/lib/text";
+import { codePointLength } from "@/shared/lib/text";
 import { cn } from "@/shared/lib/utils";
-import { Button } from "@/shared/ui/button";
 import {
   Form,
   FormControl,
@@ -19,34 +20,34 @@ import {
   FormMessage,
 } from "@/shared/ui/form";
 import { Input } from "@/shared/ui/input";
-import { Segmented } from "@/shared/ui/segmented";
-import { clearDraft, type Draft, saveDraft } from "../../draft";
+import { fileName } from "../../actions";
+import { clearDraft, type Draft } from "../../draft";
 import type { SnippetDetail } from "../../model";
 import { useCreateSnippet } from "../../queries";
 import { type CreateSnippetValues, createSnippetSchema, EXPIRY_OPTIONS, MAX_CONTENT } from "../../schemas";
-import { CodeTextarea } from "./code-textarea";
+import { useDraftAutosave } from "../../use-draft-autosave";
 import { LanguageCombobox } from "./language-combobox";
+import { PublishBar, PublishPanel } from "./publish-panel";
+import { type PublishProblem, PublishProblemAlert, toPublishProblem } from "./publish-problem";
 
 interface CreateSnippetFormProps {
   initial: Draft | null;
   /** Called with the chosen lifetime, so the page can show the expiry date (PRD C-12). */
   onPublished: (snippet: SnippetDetail, expiresInDays: number) => void;
   /** The session ended; the draft is already saved (PRD A-8). */
-  onSessionExpired: () => void;
+  onRequireSignIn: (reason: "expired") => void;
   /** Link target for "My snippets" in the limit and uncertain-publish messages. */
   mySnippetsLink: React.ReactNode;
   /** Reports whether the form holds unpublished text (PRD C-8a). */
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-type Problem = { kind: "limit" } | { kind: "uncertain" } | { kind: "other"; message: string };
-
 const DEFAULTS: CreateSnippetValues = { title: "", language: "plaintext", expiresInDays: 7, content: "" };
 
 export function CreateSnippetForm({
   initial,
   onPublished,
-  onSessionExpired,
+  onRequireSignIn,
   mySnippetsLink,
   onDirtyChange,
 }: CreateSnippetFormProps) {
@@ -59,46 +60,26 @@ export function CreateSnippetForm({
   const mutation = useCreateSnippet();
   const isMobile = useIsMobile();
   const online = useOnline();
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [problem, setProblem] = useState<PublishProblem | null>(null);
   const values = useWatch({ control: form.control });
-  const content = values.content ?? "";
+  const draft: Draft = {
+    title: values.title ?? "",
+    language: values.language ?? "plaintext",
+    expiresInDays: values.expiresInDays ?? 7,
+    content: values.content ?? "",
+  };
+  const { content, expiresInDays: days } = draft;
   const contentLength = codePointLength(content);
-  const days = values.expiresInDays ?? 7;
-  const language = languageInfo(values.language ?? "plaintext");
-  const fileName = `${(values.title ?? "").trim() ? slugify(values.title ?? "") : "untitled"}.${language.ext}`;
+  const language = languageInfo(draft.language);
+  const dirty = draft.title.trim() !== "" || content.trim() !== "";
 
-  const dirty = (values.title ?? "").trim() !== "" || (values.content ?? "").trim() !== "";
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  useDraftAutosave(draft);
 
-  // Keep the draft in sessionStorage so it survives sign-in redirects and reloads (PRD C-8).
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      saveDraft({
-        title: values.title ?? "",
-        language: values.language ?? "plaintext",
-        expiresInDays: values.expiresInDays ?? 7,
-        content: values.content ?? "",
-      });
-    }, 300);
-    return () => window.clearTimeout(id);
-  }, [values.title, values.language, values.expiresInDays, values.content]);
-
-  const problemAlert = problem && (
-    <div role="alert" className="bg-muted mt-5 rounded-xl p-4 text-sm">
-      {problem.kind === "limit" && (
-        <p>
-          You've reached the limit of 1,000 snippets. Expired snippets still count toward it and can't be
-          removed yet. See {mySnippetsLink}.
-        </p>
-      )}
-      {problem.kind === "uncertain" && (
-        <p>We couldn't confirm your snippet was published. Check {mySnippetsLink} before trying again.</p>
-      )}
-      {problem.kind === "other" && <p>{problem.message}</p>}
-    </div>
-  );
+  const problemAlert = problem && <PublishProblemAlert problem={problem} mySnippetsLink={mySnippetsLink} />;
+  const publishProps = { days, content, pending: mutation.isPending, disabled: !online, problem };
 
   function publish(data: CreateSnippetValues) {
     setProblem(null);
@@ -108,11 +89,8 @@ export function CreateSnippetForm({
         onPublished(snippet, data.expiresInDays);
       },
       onError: (error) => {
-        if (isApiError(error, "unauthorized")) onSessionExpired();
-        else if (isApiError(error, "conflict")) setProblem({ kind: "limit" });
-        else if (isApiError(error, "network") || isApiError(error, "timeout") || isApiError(error, "server"))
-          setProblem({ kind: "uncertain" });
-        else setProblem({ kind: "other", message: describeError(error) });
+        if (isApiError(error, "unauthorized")) onRequireSignIn("expired");
+        else setProblem(toPublishProblem(error));
       },
     });
   }
@@ -211,7 +189,9 @@ export function CreateSnippetForm({
                 </div>
                 <div className="bg-code focus-within:ring-ring/50 overflow-hidden rounded-2xl border focus-within:ring-[3px]">
                   <div className="border-hairline-soft text-muted-foreground flex min-h-11 items-center gap-4 border-b px-4 text-[13px]">
-                    <span className="text-foreground truncate font-mono">{fileName}</span>
+                    <span className="text-foreground truncate font-mono">
+                      {fileName(draft.title, language)}
+                    </span>
                     <FormDescription className="ml-auto shrink-0 text-[13px] max-sm:sr-only">
                       Tab indents · Esc, then Tab, leaves
                     </FormDescription>
@@ -233,67 +213,9 @@ export function CreateSnippetForm({
         {isMobile && problemAlert}
 
         {isMobile ? (
-          // Mobile (PRD C-17): a fixed bar keeps the expiry and Publish in reach while typing.
-          <div className="bg-card border-hairline-soft fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <div className="min-w-0 flex-1 text-[13px] leading-[18px]">
-              <div>Expires {formatWeekdayDate(expiryDate(new Date(), days)).replace(/ \d{4}$/, "")}</div>
-              <div className="text-muted-foreground">Public · {formatBytes(utf8ByteLength(content))}</div>
-            </div>
-            <Button type="submit" className="px-6" disabled={mutation.isPending || !online}>
-              {mutation.isPending
-                ? "Publishing…"
-                : problem?.kind === "uncertain"
-                  ? "Publish anyway"
-                  : "Publish"}
-            </Button>
-          </div>
+          <PublishBar {...publishProps} />
         ) : (
-          <aside aria-label="Publish" className="bg-card rounded-2xl border p-6 lg:sticky lg:top-6">
-            <h2 className="text-lg font-medium">Publish</h2>
-            <dl className="mt-5 flex flex-col gap-4">
-              <div>
-                <dt className="text-muted-foreground text-[13px]">Visibility</dt>
-                <dd className="mt-1">Public — anyone with the link</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[13px]">Expires</dt>
-                <dd className="mt-1">
-                  {formatWeekdayDate(expiryDate(new Date(), days))}{" "}
-                  <span className="text-muted-foreground">· {formatInDays(days)}</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[13px]">Size</dt>
-                <dd className="mt-1 font-mono text-sm">
-                  {formatBytes(utf8ByteLength(content))} · {formatCount(lineCount(content))}{" "}
-                  {lineCount(content) === 1 ? "line" : "lines"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-[13px]">Draft</dt>
-                <dd className="mt-1 flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn("size-2 rounded-full", dirty ? "bg-online" : "bg-input")}
-                  />
-                  {dirty ? "Saved in this tab" : "Nothing to save yet"}
-                </dd>
-              </div>
-            </dl>
-
-            {!isMobile && problemAlert}
-
-            <Button type="submit" className="mt-6 w-full" disabled={mutation.isPending || !online}>
-              {mutation.isPending
-                ? "Publishing…"
-                : problem?.kind === "uncertain"
-                  ? "Publish anyway"
-                  : "Publish"}
-            </Button>
-            <p className="text-muted-foreground mt-3 text-center text-[13px]">
-              or press <span className="text-foreground font-mono">Ctrl/⌘ Enter</span>
-            </p>
-          </aside>
+          <PublishPanel {...publishProps} dirty={dirty} alert={problemAlert} />
         )}
       </form>
     </Form>

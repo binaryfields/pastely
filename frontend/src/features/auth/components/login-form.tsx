@@ -2,12 +2,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { PasswordInput } from "@/shared/components/password-input";
 import { Button } from "@/shared/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/shared/ui/form";
 import { Input } from "@/shared/ui/input";
 import { login } from "../api";
 import { type LoginValues, loginSchema } from "../schemas";
-import { PasswordInput } from "./password-input";
 
 export function LoginForm({
   onSuccess,

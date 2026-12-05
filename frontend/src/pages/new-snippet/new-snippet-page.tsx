@@ -10,10 +10,12 @@ import { expiryDate, formatDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
 import { toast } from "@/shared/ui/sonner";
+import { useRequireSignIn } from "../auth/use-require-sign-in";
 
 /** /new (PRD §5.3). The route guard redirects anonymous visitors to sign-in. */
 export function NewSnippetPage() {
   const navigate = useNavigate();
+  const requireSignIn = useRequireSignIn();
   const session = useSession();
   const copy = useCopy();
   const [initial] = useState(loadDraft);
@@ -73,9 +75,9 @@ export function NewSnippetPage() {
         initial={initial}
         mySnippetsLink={mySnippets}
         onDirtyChange={setDirty}
-        onSessionExpired={() => {
+        onRequireSignIn={(reason) => {
           leaving.current = true;
-          void navigate({ to: "/login", search: { next: "/new", reason: "expired" } });
+          requireSignIn(reason);
         }}
         onPublished={(snippet, expiresInDays) => {
           leaving.current = true;

@@ -1,4 +1,4 @@
-import { z } from "zod/mini";
+import { z } from "zod";
 
 /** The create-form draft (PRD C-8). The only module that uses sessionStorage. */
 const draftSchema = z.object({

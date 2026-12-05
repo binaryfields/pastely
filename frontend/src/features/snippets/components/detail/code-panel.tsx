@@ -1,11 +1,12 @@
 import { useId } from "react";
 import { CodeView } from "@/shared/code/code-view";
 import { useCopy } from "@/shared/hooks/use-copy";
+import { canonicalUrl, canShare, share } from "@/shared/lib/browser";
 import type { Language } from "@/shared/lib/languages";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
+import { downloadSnippet, fileName } from "../../actions";
 import type { SnippetDetail } from "../../model";
-import { canonicalUrl, canShare, download, fileName, share } from "./snippet-actions";
 
 interface CodePanelProps {
   snippet: SnippetDetail;
@@ -41,7 +42,7 @@ export function CodePanel({
       {compact ? (
         <div className="border-hairline-soft text-muted-foreground flex min-h-11 items-center gap-2 border-b pr-1 pl-3.5 text-[13px]">
           <span className="text-foreground min-w-0 flex-1 truncate font-mono">
-            {fileName(snippet, language)}
+            {fileName(snippet.title, language)}
           </span>
           <label htmlFor={wrapId}>Wrap</label>
           <span className="flex h-11 w-[52px] items-center justify-center">
@@ -50,7 +51,7 @@ export function CodePanel({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 pr-4 pl-6">
-          <span className="font-medium">{fileName(snippet, language)}</span>
+          <span className="font-medium">{fileName(snippet.title, language)}</span>
           <div className="ml-auto flex flex-wrap gap-2">
             <Button onClick={() => copy(snippet.content)}>Copy</Button>
             {canShare() ? (
@@ -62,7 +63,7 @@ export function CodePanel({
                 Copy link
               </Button>
             )}
-            <Button variant="outline" onClick={() => download(snippet, language)}>
+            <Button variant="outline" onClick={() => downloadSnippet(snippet, language)}>
               Download
             </Button>
             <Button variant="outline" onClick={onDuplicate}>

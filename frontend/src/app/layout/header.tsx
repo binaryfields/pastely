@@ -1,6 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { Fragment, lazy, Suspense } from "react";
+import { Logo } from "@/shared/components/logo";
 import { useBreadcrumbTrail } from "@/shared/hooks/use-breadcrumbs";
 import { useIsMobile } from "@/shared/hooks/use-media-query";
 import { useSession } from "@/shared/session/store";
@@ -10,26 +11,6 @@ import { ThemeToggle } from "./theme-toggle";
 
 // The menu pulls in Radix menus and popper; load it only for signed-in visitors (PRD §8).
 const UserMenu = lazy(() => import("./user-menu").then((m) => ({ default: m.UserMenu })));
-
-export function Logo() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="var(--brand)"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M8 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h2" />
-      <path d="M16 4h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2" />
-      <path d="M9 12h6" />
-    </svg>
-  );
-}
 
 export function Header() {
   const session = useSession();
@@ -42,7 +23,7 @@ export function Header() {
     <header className="border-hairline-soft flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 sm:px-7">
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-x-4">
         <Link to="/" className="text-foreground flex items-center gap-2.5 text-lg font-semibold no-underline">
-          <Logo />
+          <Logo width="20" height="20" stroke="var(--brand)" />
           pastely
         </Link>
         {/* Mobile (PRD G-10): the brand only; pages carry their own context. */}

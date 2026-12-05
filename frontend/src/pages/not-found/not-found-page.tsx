@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { NotFoundIcon, PageState } from "@/shared/components/state";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
 import { Button } from "@/shared/ui/button";
-import { NotFoundIcon, PageState } from "@/shared/ui/state";
 
 export function NotFoundPage() {
   useDocumentTitle("Not found");

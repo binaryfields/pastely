@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Moon, Sun } from "lucide-react";
 import { signOut } from "@/features/auth";
-import { AuthorAvatar } from "@/features/snippets";
+import { Avatar } from "@/shared/components/avatar";
 import type { Session } from "@/shared/session/store";
 import { setThemePreference, useThemeMode } from "@/shared/theme/theme";
 import { Button } from "@/shared/ui/button";
@@ -26,7 +26,7 @@ export function UserMenu({ session, compact = false }: { session: Session; compa
       <DropdownMenuTrigger asChild>
         {compact ? (
           <Button variant="ghost" size="icon" aria-label={`Account menu for @${session.user.username}`}>
-            <AuthorAvatar username={session.user.username} />
+            <Avatar name={session.user.username} />
           </Button>
         ) : (
           <Button variant="ghost" className="px-2 font-normal">

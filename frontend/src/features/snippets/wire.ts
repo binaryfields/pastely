@@ -1,4 +1,4 @@
-import { z } from "zod/mini";
+import { z } from "zod";
 
 /** Snippet wire format (PRD §4.2). Parsed here so contract drift fails loudly at the edge. */
 export const snippetWireSchema = z.object({

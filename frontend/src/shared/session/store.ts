@@ -152,10 +152,13 @@ export const sessionStore = {
   },
 };
 
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (event) => {
+/** Follows sign-in and sign-out in other tabs. The app entry starts it once; returns a stop function. */
+export function syncSessionAcrossTabs(): () => void {
+  const onStorage = (event: StorageEvent) => {
     if (event.key === SESSION_STORAGE_KEY || event.key === null) sessionStore.reload();
-  });
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
 }
 
 export function useSession(): Session | null {

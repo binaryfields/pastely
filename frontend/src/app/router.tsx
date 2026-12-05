@@ -6,7 +6,7 @@ import {
   lazyRouteComponent,
   redirect,
 } from "@tanstack/react-router";
-import { parseListSearch } from "@/pages/explore/search";
+import { listSearchOptions } from "@/pages/list/search";
 import { NotFoundPage } from "@/pages/not-found/not-found-page";
 import { safeNext } from "@/shared/lib/redirect";
 import { sessionStore } from "@/shared/session/store";
@@ -39,14 +39,14 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 const exploreRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  validateSearch: parseListSearch,
+  ...listSearchOptions,
   component: lazyRouteComponent(() => import("@/pages/explore/explore-page"), "ExplorePage"),
 });
 
 const userRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/u/$username",
-  validateSearch: parseListSearch,
+  ...listSearchOptions,
   component: lazyRouteComponent(() => import("@/pages/user/user-page"), "UserPage"),
 });
 
@@ -75,7 +75,7 @@ const loginRoute = createRoute({
   path: "/login",
   validateSearch: parseAuthSearch,
   beforeLoad: redirectIfSignedIn,
-  component: lazyRouteComponent(() => import("@/pages/login/login-page"), "LoginPage"),
+  component: lazyRouteComponent(() => import("@/pages/auth/login-page"), "LoginPage"),
 });
 
 const registerRoute = createRoute({
@@ -83,7 +83,7 @@ const registerRoute = createRoute({
   path: "/register",
   validateSearch: parseAuthSearch,
   beforeLoad: redirectIfSignedIn,
-  component: lazyRouteComponent(() => import("@/pages/register/register-page"), "RegisterPage"),
+  component: lazyRouteComponent(() => import("@/pages/auth/register-page"), "RegisterPage"),
 });
 
 const routeTree = rootRoute.addChildren([

@@ -1,4 +1,10 @@
-import { formatAbsolute, formatBytes, formatCount, formatRelative } from "@/shared/lib/format";
+import {
+  formatAbsolute,
+  formatBytes,
+  formatCount,
+  formatQuantity,
+  formatRelative,
+} from "@/shared/lib/format";
 import { lineCount } from "@/shared/lib/text";
 import type { SnippetDetail } from "../../model";
 
@@ -45,13 +51,9 @@ export function StatStrip({ snippet, compact = false }: { snippet: SnippetDetail
             {snippet.liked && <span className="text-like font-mono text-sm font-normal">+1 you</span>}
           </span>
         }
-        sub={snippet.likes === 1 ? "from 1 person" : `from ${formatCount(snippet.likes)} people`}
+        sub={`from ${formatQuantity(snippet.likes, "person", "people")}`}
       />
-      <Stat
-        label="Size"
-        value={formatBytes(snippet.size)}
-        sub={lines === 1 ? "1 line" : `${formatCount(lines)} lines`}
-      />
+      <Stat label="Size" value={formatBytes(snippet.size)} sub={formatQuantity(lines, "line")} />
       <Stat
         label="Created"
         value={<time dateTime={snippet.createdAt.toISOString()}>{formatRelative(snippet.createdAt)}</time>}

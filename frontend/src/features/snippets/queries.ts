@@ -1,76 +1,92 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "@/shared/api/errors";
 import * as api from "./api";
 import { takeInitialSnippet, wasSeeded } from "./initial-data";
 import { snippetKeys } from "./keys";
 import type { ListQuery } from "./list-params";
-import type { SnippetDetail, SnippetPage } from "./model";
+import type { SnippetPage } from "./model";
+
+/** The reads: each query's key, fetcher and cache policy, defined once. */
+export const snippetQueries = {
+  list: (query: ListQuery) =>
+    queryOptions({
+      queryKey: snippetKeys.list(query),
+      queryFn: ({ signal }) => api.listSnippets(query, signal),
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+    }),
+
+  /**
+   * Snippet detail. Every fetch counts a view on the server (PRD §4.5 #3), so the query is never
+   * refetched automatically and never prefetched (D-9).
+   */
+  detail: (id: string) =>
+    queryOptions({
+      queryKey: snippetKeys.detail(id),
+      queryFn: ({ signal }) => api.getSnippet(id, signal),
+      // A shared link's HTML carries the snippet; using it is this visit's one view (PRD R-15).
+      initialData: () => takeInitialSnippet(id),
+      staleTime: Number.POSITIVE_INFINITY,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      refetchOnMount: false,
+      retry: (failureCount, error) => !isApiError(error) || (error.kind === "network" && failureCount < 2),
+    }),
+
+  /**
+   * The reader's like state, without counting a view. It is merged into the cached snippet, which
+   * the like toggle reads (PRD R-15).
+   */
+  likeState: (id: string) =>
+    queryOptions({
+      queryKey: snippetKeys.likeState(id),
+      queryFn: async ({ signal, client }) => {
+        const state = await api.getLikeState(id, signal);
+        client.setQueryData(snippetQueries.detail(id).queryKey, (current) =>
+          current ? { ...current, liked: state.liked, likes: state.likes } : current,
+        );
+        return state;
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
+
+  /** The insights rail (PRD D-14): one list request of the newest 100 snippets, counted on the client. */
+  insights: () =>
+    queryOptions({
+      queryKey: snippetKeys.insights(),
+      queryFn: async ({ signal }): Promise<Insights> => {
+        const page = await api.listSnippets({ sort: "date", reverse: false, page: 1, pageSize: 100 }, signal);
+        return summarize(page);
+      },
+      staleTime: 5 * 60_000,
+    }),
+};
 
 export function useSnippetList(query: ListQuery) {
-  return useQuery({
-    queryKey: snippetKeys.list(query),
-    queryFn: ({ signal }) => api.listSnippets(query, signal),
-    staleTime: 30_000,
-    placeholderData: keepPreviousData,
-  });
+  return useQuery(snippetQueries.list(query));
 }
 
-/**
- * Snippet detail. Every fetch counts a view on the server (PRD §4.5 #3), so the query is never
- * refetched automatically and never prefetched (D-9).
- */
 export function useSnippet(id: string) {
-  return useQuery({
-    queryKey: snippetKeys.detail(id),
-    queryFn: ({ signal }) => api.getSnippet(id, signal),
-    // A shared link's HTML carries the snippet; using it is this visit's one view (PRD R-15).
-    initialData: () => takeInitialSnippet(id),
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    refetchOnMount: false,
-    retry: (failureCount, error) => !isApiError(error) || (error.kind === "network" && failureCount < 2),
-  });
+  return useQuery(snippetQueries.detail(id));
 }
 
 /**
  * For signed-in readers of a seeded snippet: the embedded data is anonymous (liked false), so load
- * the real like state without counting a view and merge it into the cached snippet (PRD R-15).
- * The like toggle stays disabled until this settles, because toggling from an unknown state
- * could remove an existing like.
+ * the real like state. The like toggle stays disabled until this settles, because toggling from an
+ * unknown state could remove an existing like.
  */
 export function useSeededLikeState(id: string, signedIn: boolean) {
-  const queryClient = useQueryClient();
-  return useQuery({
-    queryKey: [...snippetKeys.detail(id), "like-state"],
-    enabled: signedIn && wasSeeded(id),
-    staleTime: Number.POSITIVE_INFINITY,
-    queryFn: async ({ signal }) => {
-      const state = await api.getLikeState(id, signal);
-      queryClient.setQueryData<SnippetDetail>(snippetKeys.detail(id), (current) =>
-        current ? { ...current, liked: state.liked, likes: state.likes } : current,
-      );
-      return state;
-    },
-  });
+  return useQuery({ ...snippetQueries.likeState(id), enabled: signedIn && wasSeeded(id) });
+}
+
+export function useInsights() {
+  return useQuery(snippetQueries.insights());
 }
 
 export interface Insights {
   sampleSize: number;
   languages: { language: string; count: number }[];
   authors: { username: string; count: number }[];
-}
-
-/** The insights rail (PRD D-14): one list request of the newest 100 snippets, counted on the client. */
-export function useInsights() {
-  return useQuery({
-    queryKey: snippetKeys.insights(),
-    queryFn: async ({ signal }): Promise<Insights> => {
-      const page = await api.listSnippets({ sort: "date", reverse: false, page: 1, pageSize: 100 }, signal);
-      return summarize(page);
-    },
-    staleTime: 5 * 60_000,
-  });
 }
 
 export function summarize(page: SnippetPage): Insights {
@@ -102,7 +118,7 @@ export function useCreateSnippet() {
     mutationFn: api.createSnippet,
     onSuccess: (snippet) => {
       // Seed the cache so the author's first look does not count a view (PRD C-6).
-      queryClient.setQueryData(snippetKeys.detail(snippet.id), snippet);
+      queryClient.setQueryData(snippetQueries.detail(snippet.id).queryKey, snippet);
       void queryClient.invalidateQueries({ queryKey: snippetKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: snippetKeys.insights() });
     },
@@ -133,14 +149,14 @@ export function useDeleteSnippet() {
 /** Optimistic like toggle with reconciliation and rollback (PRD §7.5). Never retried. */
 export function useToggleLike(id: string) {
   const queryClient = useQueryClient();
-  const key = snippetKeys.detail(id);
+  const key = snippetQueries.detail(id).queryKey;
   return useMutation({
     mutationFn: () => api.toggleLike(id),
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<SnippetDetail>(key);
+      const previous = queryClient.getQueryData(key);
       if (previous) {
-        queryClient.setQueryData<SnippetDetail>(key, {
+        queryClient.setQueryData(key, {
           ...previous,
           liked: !previous.liked,
           likes: previous.likes + (previous.liked ? -1 : 1),
@@ -149,9 +165,9 @@ export function useToggleLike(id: string) {
       return { previous };
     },
     onSuccess: (liked) => {
-      const optimistic = queryClient.getQueryData<SnippetDetail>(key);
+      const optimistic = queryClient.getQueryData(key);
       if (optimistic && optimistic.liked !== liked) {
-        queryClient.setQueryData<SnippetDetail>(key, {
+        queryClient.setQueryData(key, {
           ...optimistic,
           liked,
           likes: optimistic.likes + (liked ? 1 : -1),

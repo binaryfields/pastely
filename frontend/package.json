@@ -5,14 +5,13 @@
   "type": "module",
   "sideEffects": [
     "*.css",
-    "./src/app/main.tsx",
-    "./src/shared/session/store.ts"
+    "./src/app/main.tsx"
   ],
   "scripts": {
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "typecheck": "tsc -b",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",

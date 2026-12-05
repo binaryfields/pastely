@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, Ellipsis, Share2 } from "lucide-react";
 import { useCopy } from "@/shared/hooks/use-copy";
+import { canonicalUrl, canShare, share } from "@/shared/lib/browser";
 import type { Language } from "@/shared/lib/languages";
 import { Button } from "@/shared/ui/button";
 import {
@@ -10,8 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
+import { downloadSnippet } from "../../actions";
 import type { SnippetDetail } from "../../model";
-import { canonicalUrl, canShare, download, share } from "./snippet-actions";
 
 interface SnippetToolbarProps {
   snippet: SnippetDetail;
@@ -57,7 +58,7 @@ export function SnippetToolbar({ snippet, language, onDuplicate, onDelete }: Sni
           <DropdownMenuItem className="min-h-11" onSelect={() => copy(url, "Link copied")}>
             Copy link
           </DropdownMenuItem>
-          <DropdownMenuItem className="min-h-11" onSelect={() => download(snippet, language)}>
+          <DropdownMenuItem className="min-h-11" onSelect={() => downloadSnippet(snippet, language)}>
             Download
           </DropdownMenuItem>
           <DropdownMenuItem className="min-h-11" onSelect={onDuplicate}>
