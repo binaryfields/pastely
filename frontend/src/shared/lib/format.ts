@@ -1,21 +1,65 @@
-/** Shared, locale-friendly formatters so dates and sizes read the same everywhere. */
-
-const dateFmt = new Intl.DateTimeFormat(undefined, {
-  month: "short",
+const countFormat = new Intl.NumberFormat("en-US");
+const compactFormat = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const relativeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const absoluteFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
+  month: "short",
   year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
 });
+const clockFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const shortDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 
-export function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : dateFmt.format(d);
+export function formatCount(value: number): string {
+  return countFormat.format(value);
+}
+
+/** 12.4k style, used where space is tight. */
+export function formatCompact(value: number): string {
+  return value < 10_000 ? countFormat.format(value) : compactFormat.format(value).toLowerCase();
 }
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(bytes < 10240 ? 2 : 1)} KB`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const rounded = value >= 10 ? Math.round(value).toString() : value.toFixed(1).replace(/\.0$/, "");
+  return `${rounded} ${units[unit]}`;
 }
 
-export function formatCount(n: number, singular: string): string {
-  return `${n.toLocaleString()} ${n === 1 ? singular : `${singular}s`}`;
+const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 24 * 3600],
+  ["month", 30 * 24 * 3600],
+  ["week", 7 * 24 * 3600],
+  ["day", 24 * 3600],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+export function formatRelative(date: Date, now: Date = new Date()): string {
+  const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 45) return "just now";
+  for (const [unit, size] of STEPS) {
+    if (abs >= size) return relativeFormat.format(Math.round(seconds / size), unit);
+  }
+  return relativeFormat.format(Math.round(seconds / 60), "minute");
+}
+
+export function formatAbsolute(date: Date): string {
+  return absoluteFormat.format(date);
+}
+
+export function formatClock(date: Date): string {
+  return clockFormat.format(date);
+}
+
+export function formatShortDate(date: Date): string {
+  return shortDateFormat.format(date);
 }

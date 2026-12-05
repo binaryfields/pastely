@@ -1,23 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/pastely.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pastely — Share code snippets</title>
-    <script>
-      // Apply the theme before first paint to avoid a light-theme flash.
-      (function () {
-        var stored = localStorage.getItem("pastely_theme");
-        var dark = stored
-          ? stored === "dark"
-          : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        if (dark) document.documentElement.classList.add("dark");
-      })();
-    </script>
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Pastely</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

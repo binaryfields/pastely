@@ -1,187 +1,158 @@
-import { API_BASE_URL } from "@/shared/lib/constants";
-import {
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-  clearSession,
-} from "@/shared/lib/storage";
-interface ApiError {
-  error: string;
+import { usernameFromToken } from "@/shared/session/jwt";
+import { type Session, sessionStore } from "@/shared/session/store";
+import { ApiError, kindForStatus, SessionExpiredError } from "./errors";
+import { parseTokens } from "./wire";
+
+/**
+ * The only module that calls fetch (PRD §7.3).
+ *
+ * Pipeline for every call outside /v1/auth/:
+ * 1. Refresh first if the access token expires within 60 seconds.
+ * 2. Attach the bearer token when a session exists.
+ * 3. On 401 with a token attached, refresh and replay once (safe: the auth middleware rejects
+ *    before any handler runs).
+ * 4. If the refresh fails with 401 or 422, expire the session. Public reads continue anonymously;
+ *    other requests fail with SessionExpiredError.
+ * 5. If the refresh fails for another reason (network, 5xx), keep the session and fail the request.
+ */
+
+export type AuthMode = "none" | "optional" | "required";
+
+export interface RequestOptions {
+  method?: "GET" | "POST" | "DELETE";
+  body?: unknown;
+  auth?: AuthMode;
+  signal?: AbortSignal;
 }
 
-interface TokenPair {
-  access_token: string;
-  refresh_token: string;
-}
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
+const REFRESH_MARGIN_MS = 60_000;
 
-interface RequestOptions {
-  auth?: boolean;
-}
+let inflightRefresh: Promise<Session | null> | null = null;
 
-class ApiClient {
-  private baseUrl: string;
-  private isRefreshing = false;
-  private refreshPromise: Promise<boolean> | null = null;
-  private onSessionExpired: (() => void) | null = null;
+export async function apiRequest(path: string, options: RequestOptions = {}): Promise<unknown> {
+  const { method = "GET", body, auth = "optional", signal } = options;
 
-  constructor(baseUrl: string) {
-    this.baseUrl = baseUrl;
+  if (auth === "none") {
+    return parse(await send(path, method, body, undefined, signal));
   }
 
-  setOnSessionExpired(callback: (() => void) | null): void {
-    this.onSessionExpired = callback;
+  const isPublicRead = method === "GET" && auth === "optional";
+  let session = sessionStore.get();
+
+  if (session && session.accessExpiresAt - Date.now() < REFRESH_MARGIN_MS) {
+    session = await refresh(session);
+    if (!session && !isPublicRead) throw new SessionExpiredError();
   }
 
-  private async refreshToken(): Promise<boolean> {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return false;
+  if (!session && auth === "required") {
+    throw new ApiError(401, "unauthorized", "Sign in to continue.");
+  }
 
-    try {
-      const response = await fetch(`${this.baseUrl}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      });
+  let response = await send(path, method, body, session?.accessToken, signal);
 
-      if (!response.ok) {
-        clearSession();
-        return false;
-      }
-
-      const data: TokenPair = await response.json();
-      setTokens(data.access_token, data.refresh_token);
-      return true;
-    } catch {
-      clearSession();
-      return false;
+  if (response.status === 401 && session) {
+    const next = await refresh(session);
+    if (next) {
+      response = await send(path, method, body, next.accessToken, signal);
+    } else if (isPublicRead) {
+      response = await send(path, method, body, undefined, signal);
+    } else {
+      throw new SessionExpiredError();
     }
   }
 
-  private async handleTokenRefresh(): Promise<boolean> {
-    if (this.isRefreshing) {
-      return this.refreshPromise!;
-    }
+  return parse(response);
+}
 
-    this.isRefreshing = true;
-    this.refreshPromise = this.refreshToken().finally(() => {
-      this.isRefreshing = false;
-      this.refreshPromise = null;
+/** Single-flight refresh. Resolves to the session to use, or null when the session has ended. */
+function refresh(session: Session): Promise<Session | null> {
+  if (!inflightRefresh) {
+    inflightRefresh = doRefresh(session).finally(() => {
+      inflightRefresh = null;
     });
+  }
+  return inflightRefresh;
+}
 
-    return this.refreshPromise;
+async function doRefresh(session: Session): Promise<Session | null> {
+  const response = await send("/v1/auth/refresh", "POST", { refresh_token: session.refreshToken });
+
+  if (response.status === 401 || response.status === 422) {
+    // Another tab may already have refreshed this session with the same refresh token.
+    const stored = sessionStore.reload();
+    if (stored && stored.sessionId === session.sessionId && stored.refreshToken !== session.refreshToken) {
+      return stored;
+    }
+    // A different session (sign-out or user switch elsewhere) must not run this request.
+    if (stored && stored.sessionId !== session.sessionId) return null;
+    sessionStore.expire();
+    return null;
   }
 
-  async request<T>(
-    endpoint: string,
-    options: RequestInit = {},
-    { auth = false }: RequestOptions = {},
-  ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
-    const headers: HeadersInit = {
-      "Content-Type": "application/json",
-      ...options.headers,
-    };
+  if (!response.ok) throw await toApiError(response);
 
-    if (auth) {
-      const token = getAccessToken();
-      if (token) {
-        (headers as Record<string, string>)["Authorization"] =
-          `Bearer ${token}`;
-      }
-    }
+  const tokens = parseTokens(await response.json());
+  if (usernameFromToken(tokens.access_token) !== session.user.username) {
+    sessionStore.expire();
+    return null;
+  }
 
-    let response = await fetch(url, { ...options, headers });
+  if (sessionStore.replaceTokens(session, tokens)) return sessionStore.get();
+  // The stored session changed while refreshing. Use it only if it is still the same session.
+  const stored = sessionStore.get();
+  return stored && stored.sessionId === session.sessionId ? stored : null;
+}
 
-    // Handle token refresh on 401
-    if (response.status === 401 && auth) {
-      const hadSession = !!getRefreshToken();
-      const refreshed = await this.handleTokenRefresh();
-      if (refreshed) {
-        const newToken = getAccessToken();
-        if (newToken) {
-          (headers as Record<string, string>)["Authorization"] =
-            `Bearer ${newToken}`;
-        }
-        response = await fetch(url, { ...options, headers });
-      } else {
-        if (hadSession) {
-          this.onSessionExpired?.();
-        }
-        if ((options.method ?? "GET") === "GET") {
-          // Every GET route is public; the backend only rejects a present-but-invalid
-          // Authorization header, so retry the read anonymously.
-          delete (headers as Record<string, string>)["Authorization"];
-          response = await fetch(url, { ...options, headers });
-        } else {
-          throw new SessionExpiredError();
-        }
-      }
-    }
+async function send(
+  path: string,
+  method: string,
+  body: unknown,
+  accessToken?: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-    if (!response.ok) {
-      let errorMessage = "An error occurred";
+  try {
+    return await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(0, "network", "Network error");
+  }
+}
+
+async function parse(response: Response): Promise<unknown> {
+  if (!response.ok) throw await toApiError(response);
+  if (response.status === 204) return undefined;
+  const text = await response.text();
+  return text === "" ? undefined : JSON.parse(text);
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let message = response.statusText || `Request failed with status ${response.status}`;
+  try {
+    const text = (await response.text()).trim();
+    if (text) {
       try {
-        const errorData: ApiError = await response.json();
-        errorMessage = errorData.error || errorMessage;
+        const json: unknown = JSON.parse(text);
+        if (json && typeof json === "object" && "error" in json && typeof json.error === "string") {
+          message = json.error;
+        } else {
+          message = text;
+        }
       } catch {
-        // Use default error message
+        message = text;
       }
-      throw new ApiClientError(errorMessage, response.status);
     }
-
-    // Handle 204 No Content
-    if (response.status === 204) {
-      return undefined as T;
-    }
-
-    return response.json();
+  } catch {
+    // Keep the status text.
   }
-
-  get<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    return this.request<T>(endpoint, { method: "GET" }, options);
-  }
-
-  post<T>(
-    endpoint: string,
-    data?: unknown,
-    options: RequestOptions = {},
-  ): Promise<T> {
-    return this.request<T>(
-      endpoint,
-      {
-        method: "POST",
-        body: data ? JSON.stringify(data) : undefined,
-      },
-      options,
-    );
-  }
-
-  delete<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    return this.request<T>(endpoint, { method: "DELETE" }, options);
-  }
+  return new ApiError(response.status, kindForStatus(response.status), message);
 }
-
-export class ApiClientError extends Error {
-  status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "ApiClientError";
-    this.status = status;
-  }
-}
-
-// Thrown only from the failed-refresh path, so error handlers can tell a
-// dead session apart from an ordinary 401 (e.g. a wrong login password).
-export class SessionExpiredError extends ApiClientError {
-  constructor() {
-    super("Session expired. Please log in again.", 401);
-    this.name = "SessionExpiredError";
-  }
-}
-
-export function getApiErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiClientError ? error.message : fallback;
-}
-
-export const apiClient = new ApiClient(API_BASE_URL);

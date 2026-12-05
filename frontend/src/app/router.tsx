@@ -1,56 +1,40 @@
-import { createBrowserRouter } from "react-router-dom";
-import { Layout } from "@/app/layout/Layout";
-import { ProtectedRoute } from "@/features/auth/components/ProtectedRoute";
-import { HomePage } from "@/pages/HomePage";
-import { LoginPage } from "@/pages/LoginPage";
-import { RegisterPage } from "@/pages/RegisterPage";
-import { SnippetDetailPage } from "@/pages/SnippetDetailPage";
-import { CreateSnippetPage } from "@/pages/CreateSnippetPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { UserSnippetsPage } from "@/pages/UserSnippetsPage";
-import { NotFoundPage } from "@/pages/NotFoundPage";
+import type { QueryClient } from "@tanstack/react-query";
+import { createRootRouteWithContext, createRoute, createRouter } from "@tanstack/react-router";
+import { ExplorePage } from "@/pages/explore/explore-page";
+import { NotFoundPage } from "@/pages/not-found/not-found-page";
+import { RootLayout } from "./layout/root-layout";
+import { RouteError } from "./layout/route-error";
 
-export const router = createBrowserRouter([
-  {
-    element: <Layout />,
-    children: [
-      {
-        path: "/",
-        element: <HomePage />,
-      },
-      {
-        path: "/login",
-        element: <LoginPage />,
-      },
-      {
-        path: "/register",
-        element: <RegisterPage />,
-      },
-      {
-        path: "/snippets/:id",
-        element: <SnippetDetailPage />,
-      },
-      {
-        path: "/users/:username",
-        element: <UserSnippetsPage />,
-      },
-      {
-        element: <ProtectedRoute />,
-        children: [
-          {
-            path: "/create",
-            element: <CreateSnippetPage />,
-          },
-          {
-            path: "/dashboard",
-            element: <DashboardPage />,
-          },
-        ],
-      },
-      {
-        path: "*",
-        element: <NotFoundPage />,
-      },
-    ],
-  },
-]);
+interface RouterContext {
+  queryClient: QueryClient;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: RootLayout,
+  notFoundComponent: NotFoundPage,
+  errorComponent: RouteError,
+});
+
+const exploreRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  component: ExplorePage,
+});
+
+const routeTree = rootRoute.addChildren([exploreRoute]);
+
+export function createAppRouter(queryClient: QueryClient) {
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    scrollRestoration: true,
+    // Never preload: a snippet detail fetch counts a view (PRD D-9).
+    defaultPreload: false,
+  });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}

@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Graphite (PRD §6.2) mapped onto shadcn/ui variables (PRD §7.1.1).
+ * Graphite is the dark theme. The light theme (G-5) will fill :root later;
+ * until then :root mirrors Graphite so nothing renders unstyled.
+ */
+:root,
+.dark {
+  --background: #000000;
+  --foreground: #ededed;
+  --card: #0a0a0a;
+  --card-foreground: #ededed;
+  --popover: #0a0a0a;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #000000;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #ededed;
+  --muted: #141414;
+  --muted-foreground: #a1a1a1;
+  --accent: #141414;
+  --accent-foreground: #ededed;
+  --destructive: #ff8a8a;
+  --destructive-foreground: #000000;
+  --border: #262626;
+  --input: #333333;
+  --ring: #b98cff;
+  --radius: 0.625rem;
+
+  /* Pastely additions */
+  --brand: #b98cff;
+  --like: #ff7aa8;
+  --like-surface: #1f0f16;
+  --like-border: #5c2a3e;
+  --online: #4ade80;
+  --tertiary: #7a7a7a;
+  --code-surface: #050505;
+  --hairline-soft: #1f1f1f;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-like: var(--like);
+  --color-like-surface: var(--like-surface);
+  --color-like-border: var(--like-border);
+  --color-online: var(--online);
+  --color-tertiary: var(--tertiary);
+  --color-code: var(--code-surface);
+  --color-hairline-soft: var(--hairline-soft);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: 1rem;
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background text-foreground antialiased;
+    font-size: 100%;
+  }
+  body {
+    @apply min-h-screen bg-background font-sans text-[15px] leading-[22px];
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: must override component animations */
+      animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: must override component transitions */
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

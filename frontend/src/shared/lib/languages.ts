@@ -1,94 +1,62 @@
 /**
- * Curated language identity: a display label and a recognizable dot color
- * (loosely following the community/GitHub language palette) for each language
- * the create form offers. Lets the snippet grid read at a glance instead of a
- * wall of identical gray badges.
+ * The frontend owns the language list (PRD §7.7). The backend accepts any string up to 50 characters,
+ * so unknown values from the API are displayed verbatim and rendered as plain text.
+ * Colors come from the Graphite palette and all meet 4.5:1 on the black ground, because rows print
+ * the language name in its color.
  */
-export interface LanguageMeta {
+export interface Language {
+  id: string;
   label: string;
+  ext: string;
+  /** Shiki grammar id; null renders plain text. */
+  shiki: string | null;
   color: string;
 }
 
-const LANGUAGES: Record<string, LanguageMeta> = {
-  plaintext: { label: "Text", color: "oklch(0.6 0.01 80)" },
-  javascript: { label: "JavaScript", color: "oklch(0.83 0.16 90)" },
-  typescript: { label: "TypeScript", color: "oklch(0.6 0.14 245)" },
-  python: { label: "Python", color: "oklch(0.62 0.11 235)" },
-  go: { label: "Go", color: "oklch(0.72 0.11 210)" },
-  rust: { label: "Rust", color: "oklch(0.62 0.14 45)" },
-  java: { label: "Java", color: "oklch(0.62 0.15 50)" },
-  c: { label: "C", color: "oklch(0.62 0.08 265)" },
-  cpp: { label: "C++", color: "oklch(0.6 0.16 350)" },
-  csharp: { label: "C#", color: "oklch(0.55 0.18 300)" },
-  ruby: { label: "Ruby", color: "oklch(0.58 0.19 25)" },
-  php: { label: "PHP", color: "oklch(0.58 0.12 285)" },
-  swift: { label: "Swift", color: "oklch(0.7 0.18 45)" },
-  kotlin: { label: "Kotlin", color: "oklch(0.62 0.16 310)" },
-  html: { label: "HTML", color: "oklch(0.64 0.18 40)" },
-  css: { label: "CSS", color: "oklch(0.6 0.15 280)" },
-  json: { label: "JSON", color: "oklch(0.55 0.02 80)" },
-  yaml: { label: "YAML", color: "oklch(0.62 0.14 20)" },
-  sql: { label: "SQL", color: "oklch(0.65 0.12 200)" },
-  bash: { label: "Bash", color: "oklch(0.65 0.16 145)" },
-  markdown: { label: "Markdown", color: "oklch(0.6 0.02 250)" },
-};
+export const OTHER_COLOR = "#8F8F8F";
 
-const FALLBACK: LanguageMeta = { label: "Code", color: "oklch(0.7 0.146 80)" };
+export const LANGUAGES: Language[] = [
+  { id: "plaintext", label: "Plain text", ext: "txt", shiki: null, color: OTHER_COLOR },
+  { id: "typescript", label: "TypeScript", ext: "ts", shiki: "typescript", color: "#B98CFF" },
+  { id: "tsx", label: "TSX", ext: "tsx", shiki: "tsx", color: "#B98CFF" },
+  { id: "javascript", label: "JavaScript", ext: "js", shiki: "javascript", color: "#F5D76E" },
+  { id: "jsx", label: "JSX", ext: "jsx", shiki: "jsx", color: "#F5D76E" },
+  { id: "python", label: "Python", ext: "py", shiki: "python", color: "#FACC15" },
+  { id: "go", label: "Go", ext: "go", shiki: "go", color: "#4FD1C5" },
+  { id: "rust", label: "Rust", ext: "rs", shiki: "rust", color: "#FF9F6B" },
+  { id: "sql", label: "SQL", ext: "sql", shiki: "sql", color: "#5EB1FF" },
+  { id: "shell", label: "Shell", ext: "sh", shiki: "shellscript", color: "#4ADE80" },
+  { id: "json", label: "JSON", ext: "json", shiki: "json", color: "#D4D4D4" },
+  { id: "yaml", label: "YAML", ext: "yaml", shiki: "yaml", color: "#E5C07B" },
+  { id: "toml", label: "TOML", ext: "toml", shiki: "toml", color: "#FCA5A5" },
+  { id: "html", label: "HTML", ext: "html", shiki: "html", color: "#FF8A65" },
+  { id: "css", label: "CSS", ext: "css", shiki: "css", color: "#60A5FA" },
+  { id: "scss", label: "SCSS", ext: "scss", shiki: "scss", color: "#C084FC" },
+  { id: "markdown", label: "Markdown", ext: "md", shiki: "markdown", color: "#D4D4D4" },
+  { id: "java", label: "Java", ext: "java", shiki: "java", color: "#FB923C" },
+  { id: "kotlin", label: "Kotlin", ext: "kt", shiki: "kotlin", color: "#A78BFA" },
+  { id: "swift", label: "Swift", ext: "swift", shiki: "swift", color: "#FDBA74" },
+  { id: "c", label: "C", ext: "c", shiki: "c", color: "#94A3B8" },
+  { id: "cpp", label: "C++", ext: "cpp", shiki: "cpp", color: "#7DD3FC" },
+  { id: "csharp", label: "C#", ext: "cs", shiki: "csharp", color: "#86EFAC" },
+  { id: "ruby", label: "Ruby", ext: "rb", shiki: "ruby", color: "#F87171" },
+  { id: "php", label: "PHP", ext: "php", shiki: "php", color: "#A5B4FC" },
+  { id: "lua", label: "Lua", ext: "lua", shiki: "lua", color: "#818CF8" },
+  { id: "elixir", label: "Elixir", ext: "ex", shiki: "elixir", color: "#C4B5FD" },
+  { id: "haskell", label: "Haskell", ext: "hs", shiki: "haskell", color: "#DDD6FE" },
+  { id: "dart", label: "Dart", ext: "dart", shiki: "dart", color: "#67E8F9" },
+  { id: "zig", label: "Zig", ext: "zig", shiki: "zig", color: "#FCD34D" },
+  { id: "dockerfile", label: "Dockerfile", ext: "dockerfile", shiki: "dockerfile", color: "#38BDF8" },
+  { id: "graphql", label: "GraphQL", ext: "graphql", shiki: "graphql", color: "#F0ABFC" },
+  { id: "diff", label: "Diff", ext: "diff", shiki: "diff", color: "#A3E635" },
+];
 
-export function languageMeta(language?: string): LanguageMeta {
-  if (!language) return FALLBACK;
-  return (
-    LANGUAGES[language.toLowerCase()] ?? {
-      label: language,
-      color: FALLBACK.color,
-    }
-  );
-}
+const BY_ID = new Map(LANGUAGES.map((language) => [language.id, language]));
 
-/**
- * A conventional file extension per language, so a snippet title can be shown
- * as a filename (e.g. "server" → "server.go") in the editor-style chrome.
- */
-const EXTENSIONS: Record<string, string> = {
-  plaintext: "txt",
-  javascript: "js",
-  typescript: "ts",
-  python: "py",
-  go: "go",
-  rust: "rs",
-  java: "java",
-  c: "c",
-  cpp: "cpp",
-  csharp: "cs",
-  ruby: "rb",
-  php: "php",
-  swift: "swift",
-  kotlin: "kt",
-  html: "html",
-  css: "css",
-  json: "json",
-  yaml: "yml",
-  sql: "sql",
-  bash: "sh",
-  markdown: "md",
-};
-
-export function languageExtension(language?: string): string {
-  if (!language) return "txt";
-  return EXTENSIONS[language.toLowerCase()] ?? "txt";
-}
-
-/**
- * Turn a snippet title into a filename-ish token for editor chrome: slugify and
- * append the language extension. "My Server Config" (go) → "my-server-config.go".
- */
-export function snippetFilename(title: string, language?: string): string {
-  const base =
-    title
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "snippet";
-  return `${base}.${languageExtension(language)}`;
+/** Resolves an API language value, tolerating case differences and unknown values. */
+export function languageInfo(value: string): Language {
+  const known = BY_ID.get(value.trim().toLowerCase());
+  if (known) return known;
+  const label = value.trim() === "" ? "Plain text" : value.trim();
+  return { id: value, label, ext: "txt", shiki: null, color: OTHER_COLOR };
 }
