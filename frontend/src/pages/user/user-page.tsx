@@ -18,8 +18,9 @@ import { formatCount } from "@/shared/lib/format";
 import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
 import { toast } from "@/shared/ui/sonner";
+import { EmptyState, ErrorState } from "@/shared/ui/state";
 import { ListLayout } from "../explore/list-layout";
-import { ListEmpty, ListError, ListSkeleton } from "../explore/list-states";
+import { ListSkeleton } from "../explore/list-states";
 
 /** /u/:username (PRD D-5, D-8). */
 export function UserPage() {
@@ -83,27 +84,44 @@ export function UserPage() {
       <div className="mt-6 lg:hidden">{controls}</div>
 
       {list.isPending && <ListSkeleton />}
-      {list.isError && <ListError error={list.error} onRetry={() => void list.refetch()} />}
+      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {list.data && list.data.items.length === 0 && page > 1 && (
-        <ListEmpty title="No snippets on this page">
-          <Link
-            to="/u/$username"
-            params={{ username }}
-            search={{ sort: search.sort, reverse: search.reverse }}
-          >
-            Go to page 1
-          </Link>
-        </ListEmpty>
+        <EmptyState
+          title="No snippets on this page"
+          actions={
+            <Button asChild variant="outline">
+              <Link
+                to="/u/$username"
+                params={{ username }}
+                search={{ sort: search.sort, reverse: search.reverse, size: search.size }}
+              >
+                Go to page 1
+              </Link>
+            </Button>
+          }
+        >
+          There {list.data.pageCount === 1 ? "is 1 page" : `are ${list.data.pageCount} pages`}. Snippets may
+          have expired since this link was made.
+        </EmptyState>
       )}
       {list.data &&
         list.data.items.length === 0 &&
         page <= 1 &&
         (isMe ? (
-          <ListEmpty title="You haven't published anything yet">
-            <Link to="/new">Paste your first snippet</Link>
-          </ListEmpty>
+          <EmptyState
+            title="You haven't published anything yet"
+            actions={
+              <Button asChild variant="outline">
+                <Link to="/new">+ New snippet</Link>
+              </Button>
+            }
+          >
+            Snippets stay public until they expire, from 1 day to 1 year.
+          </EmptyState>
         ) : (
-          <ListEmpty title={`No snippets from @${username} yet`}>Usernames are case-sensitive.</ListEmpty>
+          <EmptyState title={`No snippets from @${username} yet`}>
+            Usernames are case-sensitive, so check the capitalization.
+          </EmptyState>
         ))}
       {list.data && list.data.items.length > 0 && (
         <div aria-busy={list.isPlaceholderData} className={list.isPlaceholderData ? "opacity-60" : undefined}>
@@ -121,8 +139,8 @@ export function UserPage() {
                           <Trash2 className="text-muted-foreground size-[18px]" />
                         </Button>
                       }
-                      onRequireSignIn={() =>
-                        void navigate({ to: "/login", search: { next: window.location.pathname } })
+                      onRequireSignIn={(reason) =>
+                        void navigate({ to: "/login", search: { next: window.location.pathname, reason } })
                       }
                       onDeleted={({ alreadyGone }) => {
                         toast.success(alreadyGone ? "This snippet is already gone." : "Snippet deleted.");

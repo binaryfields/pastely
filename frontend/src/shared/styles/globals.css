@@ -146,6 +146,15 @@
   body {
     @apply min-h-screen bg-background font-sans text-[15px] leading-[22px];
   }
+  /* Inline text links (no utility classes) must be distinguishable from text, not by color alone. */
+  a:not([class]) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  }
+  a:not([class]):hover {
+    text-decoration-color: currentColor;
+  }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;

@@ -3,12 +3,22 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError, isApiError } from "@/shared/api/errors";
 import { useOnline } from "@/shared/hooks/use-online";
-import { formatCount } from "@/shared/lib/format";
-import { codePointLength } from "@/shared/lib/text";
+import { expiryDate, formatBytes, formatCount, formatInDays, formatWeekdayDate } from "@/shared/lib/format";
+import { languageInfo } from "@/shared/lib/languages";
+import { codePointLength, lineCount, slugify, utf8ByteLength } from "@/shared/lib/text";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/shared/ui/form";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/shared/ui/form";
 import { Input } from "@/shared/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
+import { Segmented } from "@/shared/ui/segmented";
 import { clearDraft, type Draft, saveDraft } from "../../draft";
 import type { SnippetDetail } from "../../model";
 import { useCreateSnippet } from "../../queries";
@@ -49,7 +59,11 @@ export function CreateSnippetForm({
   const online = useOnline();
   const [problem, setProblem] = useState<Problem | null>(null);
   const values = useWatch({ control: form.control });
-  const contentLength = codePointLength(values.content ?? "");
+  const content = values.content ?? "";
+  const contentLength = codePointLength(content);
+  const days = values.expiresInDays ?? 7;
+  const language = languageInfo(values.language ?? "plaintext");
+  const fileName = `${(values.title ?? "").trim() ? slugify(values.title ?? "") : "untitled"}.${language.ext}`;
 
   const dirty = (values.title ?? "").trim() !== "" || (values.content ?? "").trim() !== "";
   useEffect(() => {
@@ -97,121 +111,166 @@ export function CreateSnippetForm({
             void form.handleSubmit(publish)();
           }
         }}
-        className="flex flex-col gap-6"
+        className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]"
       >
-        <FormField
-          control={form.control}
-          name="title"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Title</FormLabel>
-              <FormControl>
-                <Input
-                  className="h-11 text-base"
-                  placeholder="What is this snippet?"
-                  autoComplete="off"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <div className="flex flex-wrap gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <FormField
             control={form.control}
-            name="language"
+            name="title"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Language</FormLabel>
+                <FormLabel>Title</FormLabel>
                 <FormControl>
-                  <LanguageCombobox value={field.value} onChange={field.onChange} />
+                  <Input
+                    className="h-11 text-base"
+                    placeholder="What is this snippet?"
+                    autoComplete="off"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
+
+          <div className="flex flex-wrap gap-6">
+            <FormField
+              control={form.control}
+              name="language"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Language</FormLabel>
+                  <FormControl>
+                    <LanguageCombobox value={field.value} onChange={field.onChange} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="expiresInDays"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel asChild>
+                    <span>Expires after</span>
+                  </FormLabel>
+                  <FormControl>
+                    <Segmented
+                      aria-label="Expires after"
+                      value={String(field.value)}
+                      onValueChange={(value) => field.onChange(Number(value))}
+                      options={EXPIRY_OPTIONS.map((option) => ({
+                        value: String(option.days),
+                        label: option.label,
+                      }))}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
           <FormField
             control={form.control}
-            name="expiresInDays"
+            name="content"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Expires after</FormLabel>
-                <Select value={String(field.value)} onValueChange={(value) => field.onChange(Number(value))}>
+                <div className="flex items-baseline justify-between gap-4">
+                  <FormLabel>Content</FormLabel>
+                  <span
+                    className={cn(
+                      "font-mono text-[13px]",
+                      contentLength > MAX_CONTENT ? "text-destructive" : "text-muted-foreground",
+                    )}
+                    aria-live="polite"
+                  >
+                    {formatCount(contentLength)} / {formatCount(MAX_CONTENT)}
+                  </span>
+                </div>
+                <div className="bg-code focus-within:ring-ring/50 overflow-hidden rounded-2xl border focus-within:ring-[3px]">
+                  <div className="border-hairline-soft text-muted-foreground flex min-h-11 items-center gap-4 border-b px-4 text-[13px]">
+                    <span className="text-foreground truncate font-mono">{fileName}</span>
+                    <FormDescription className="ml-auto shrink-0 text-[13px] max-sm:sr-only">
+                      Tab indents · Esc, then Tab, leaves
+                    </FormDescription>
+                  </div>
                   <FormControl>
-                    <SelectTrigger className="h-11 w-full sm:w-48">
-                      <SelectValue />
-                    </SelectTrigger>
+                    <CodeTextarea
+                      placeholder="Paste your code or text…"
+                      className="rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0"
+                      {...field}
+                    />
                   </FormControl>
-                  <SelectContent>
-                    {EXPIRY_OPTIONS.map((option) => (
-                      <SelectItem key={option.days} value={String(option.days)}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                </div>
                 <FormMessage />
               </FormItem>
             )}
           />
         </div>
 
-        <FormField
-          control={form.control}
-          name="content"
-          render={({ field }) => (
-            <FormItem>
-              <div className="flex items-baseline justify-between gap-4">
-                <FormLabel>Content</FormLabel>
+        <aside aria-label="Publish" className="bg-card rounded-2xl border p-6 lg:sticky lg:top-6">
+          <h2 className="text-lg font-medium">Publish</h2>
+          <dl className="mt-5 flex flex-col gap-4">
+            <div>
+              <dt className="text-muted-foreground text-[13px]">Visibility</dt>
+              <dd className="mt-1">Public — anyone with the link</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground text-[13px]">Expires</dt>
+              <dd className="mt-1">
+                {formatWeekdayDate(expiryDate(new Date(), days))}{" "}
+                <span className="text-muted-foreground">· {formatInDays(days)}</span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground text-[13px]">Size</dt>
+              <dd className="mt-1 font-mono text-sm">
+                {formatBytes(utf8ByteLength(content))} · {formatCount(lineCount(content))}{" "}
+                {lineCount(content) === 1 ? "line" : "lines"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground text-[13px]">Draft</dt>
+              <dd className="mt-1 flex items-center gap-2">
                 <span
-                  className={
-                    contentLength > MAX_CONTENT ? "text-destructive text-sm" : "text-muted-foreground text-sm"
-                  }
-                  aria-live="polite"
-                >
-                  {formatCount(contentLength)} / {formatCount(MAX_CONTENT)}
-                </span>
-              </div>
-              <FormControl>
-                <CodeTextarea placeholder="Paste your code or text…" {...field} />
-              </FormControl>
-              <p className="text-muted-foreground text-xs">
-                Tab indents. Press Esc, then Tab, to leave the field.
-              </p>
-              <FormMessage />
-            </FormItem>
+                  aria-hidden="true"
+                  className={cn("size-2 rounded-full", dirty ? "bg-online" : "bg-input")}
+                />
+                {dirty ? "Saved in this tab" : "Nothing to save yet"}
+              </dd>
+            </div>
+          </dl>
+
+          {problem && (
+            <div role="alert" className="bg-muted mt-5 rounded-xl p-4 text-sm">
+              {problem.kind === "limit" && (
+                <p>
+                  You've reached the limit of 1,000 snippets. Expired snippets still count toward it and can't
+                  be removed yet. See {mySnippetsLink}.
+                </p>
+              )}
+              {problem.kind === "uncertain" && (
+                <p>
+                  We couldn't confirm your snippet was published. Check {mySnippetsLink} before trying again.
+                </p>
+              )}
+              {problem.kind === "other" && <p>{problem.message}</p>}
+            </div>
           )}
-        />
 
-        {problem && (
-          <div role="alert" className="border-border bg-card rounded-xl border p-4 text-sm">
-            {problem.kind === "limit" && (
-              <p>
-                You've reached the limit of 1,000 snippets. Expired snippets still count toward it and can't
-                be removed yet. See {mySnippetsLink}.
-              </p>
-            )}
-            {problem.kind === "uncertain" && (
-              <p>
-                We couldn't confirm your snippet was published. Check {mySnippetsLink} before trying again.
-              </p>
-            )}
-            {problem.kind === "other" && <p>{problem.message}</p>}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={mutation.isPending || !online}>
+          <Button type="submit" className="mt-6 w-full" disabled={mutation.isPending || !online}>
             {mutation.isPending
               ? "Publishing…"
               : problem?.kind === "uncertain"
                 ? "Publish anyway"
                 : "Publish"}
           </Button>
-          <span className="text-muted-foreground text-sm">Ctrl or ⌘ + Enter</span>
-        </div>
+          <p className="text-muted-foreground mt-3 text-center text-[13px]">
+            or press <span className="text-foreground font-mono">Ctrl/⌘ Enter</span>
+          </p>
+        </aside>
       </form>
     </Form>
   );

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
+import { Clock } from "lucide-react";
 import { useState } from "react";
 import {
   AuthorSidebar,
@@ -12,7 +13,7 @@ import {
   snippetKeys,
   useSnippet,
 } from "@/features/snippets";
-import { describeError, isApiError } from "@/shared/api/errors";
+import { isApiError } from "@/shared/api/errors";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
 import { languageInfo } from "@/shared/lib/languages";
@@ -20,6 +21,7 @@ import { useSession } from "@/shared/session/store";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { toast } from "@/shared/ui/sonner";
+import { ErrorState, PageState } from "@/shared/ui/state";
 
 /** /s/:id (PRD §5.1, §6.3). */
 export function SnippetPage() {
@@ -43,18 +45,13 @@ export function SnippetPage() {
       : [],
   );
 
-  const requireSignIn = () => void navigate({ to: "/login", search: { next: href } });
+  const requireSignIn = (reason?: "expired") =>
+    void navigate({ to: "/login", search: { next: href, reason } });
 
   if (gone || isApiError(snippet.error, "notFound")) return <GoneState />;
 
   if (snippet.isError) {
-    return (
-      <main className="mx-auto flex max-w-lg flex-1 flex-col items-start justify-center gap-4 px-6 py-16">
-        <h1 className="text-3xl font-semibold">Couldn't load this snippet</h1>
-        <p className="text-muted-foreground">{describeError(snippet.error)}</p>
-        <Button onClick={() => void snippet.refetch()}>Retry</Button>
-      </main>
-    );
+    return <ErrorState variant="page" error={snippet.error} onRetry={() => void snippet.refetch()} />;
   }
 
   if (!data) {
@@ -123,17 +120,21 @@ export function SnippetPage() {
 
 function GoneState() {
   return (
-    <main className="mx-auto flex max-w-lg flex-1 flex-col items-start justify-center gap-4 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">This snippet doesn't exist or has expired</h1>
-      <p className="text-muted-foreground">Snippets on Pastely expire after the time their author chose.</p>
-      <div className="flex flex-wrap gap-3">
-        <Button asChild>
-          <Link to="/">Explore snippets</Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link to="/new">Create a snippet</Link>
-        </Button>
-      </div>
-    </main>
+    <PageState
+      icon={<Clock />}
+      title="This snippet doesn't exist or has expired"
+      actions={
+        <>
+          <Button asChild>
+            <Link to="/">Explore snippets</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/new">Create a snippet</Link>
+          </Button>
+        </>
+      }
+    >
+      Snippets on Pastely expire after the time their author chose.
+    </PageState>
   );
 }

@@ -12,7 +12,8 @@ export function OfflineBanner() {
     >
       <WifiOff className="text-destructive size-4 shrink-0" aria-hidden="true" />
       <span>
-        You're offline. Publishing, likes and deletes are paused until you reconnect; drafts are kept.
+        You're offline. Publishing, likes and deletes are paused until you reconnect. Reading and copying
+        still work, and drafts are kept.
       </span>
     </div>
   );

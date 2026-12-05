@@ -17,8 +17,17 @@ interface RouterContext {
   queryClient: QueryClient;
 }
 
-function parseNext(search: Record<string, unknown>): { next?: string } {
-  return typeof search.next === "string" && search.next !== "" ? { next: search.next } : {};
+interface AuthSearch {
+  next?: string;
+  /** Why sign-in appeared (PRD A-10). */
+  reason?: "expired";
+}
+
+function parseAuthSearch(search: Record<string, unknown>): AuthSearch {
+  const result: AuthSearch = {};
+  if (typeof search.next === "string" && search.next !== "") result.next = search.next;
+  if (search.reason === "expired") result.reason = "expired";
+  return result;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -64,7 +73,7 @@ const redirectIfSignedIn = ({ search }: { search: { next?: string } }) => {
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
-  validateSearch: parseNext,
+  validateSearch: parseAuthSearch,
   beforeLoad: redirectIfSignedIn,
   component: lazyRouteComponent(() => import("@/pages/login/login-page"), "LoginPage"),
 });
@@ -72,7 +81,7 @@ const loginRoute = createRoute({
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
-  validateSearch: parseNext,
+  validateSearch: parseAuthSearch,
   beforeLoad: redirectIfSignedIn,
   component: lazyRouteComponent(() => import("@/pages/register/register-page"), "RegisterPage"),
 });
@@ -97,6 +106,11 @@ export function createAppRouter(queryClient: QueryClient) {
 }
 
 declare module "@tanstack/react-router" {
+  /** Carries the email from "Sign in instead" without putting it in the URL (PRD A-11). */
+  interface HistoryState {
+    email?: string;
+  }
+
   interface Register {
     router: ReturnType<typeof createAppRouter>;
   }

@@ -39,7 +39,7 @@ export function NewSnippetPage() {
   );
 
   return (
-    <main className="mx-auto w-full max-w-[960px] flex-1 px-4 pt-10 pb-16 sm:px-10">
+    <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-10 pb-16 sm:px-10">
       <h1 className="text-[40px] leading-[48px] font-semibold tracking-[-0.03em]">New snippet</h1>
       <p className="text-muted-foreground mt-2 mb-8">
         Snippets are public until they expire. Your draft is kept in this tab until you publish.
@@ -50,7 +50,7 @@ export function NewSnippetPage() {
         onDirtyChange={setDirty}
         onSessionExpired={() => {
           leaving.current = true;
-          void navigate({ to: "/login", search: { next: "/new" } });
+          void navigate({ to: "/login", search: { next: "/new", reason: "expired" } });
         }}
         onPublished={(snippet, expiresInDays) => {
           leaving.current = true;

@@ -10,7 +10,7 @@ interface LikeToggleProps {
   snippet: SnippetDetail;
   signedIn: boolean;
   /** Called for anonymous users and when the session has expired (PRD R-6, A-8). */
-  onRequireSignIn: () => void;
+  onRequireSignIn: (reason?: "expired") => void;
   /** Called when the snippet has expired meanwhile (404). */
   onGone: () => void;
 }
@@ -33,7 +33,7 @@ export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeT
         }
         mutation.mutate(undefined, {
           onError: (error) => {
-            if (isApiError(error, "unauthorized")) onRequireSignIn();
+            if (isApiError(error, "unauthorized")) onRequireSignIn("expired");
             else if (isApiError(error, "notFound")) onGone();
             else toast.error(describeError(error));
           },

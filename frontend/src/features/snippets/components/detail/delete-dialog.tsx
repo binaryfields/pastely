@@ -19,7 +19,7 @@ interface DeleteDialogProps {
   snippetId: string;
   title: string;
   onDeleted: (result: { alreadyGone: boolean }) => void;
-  onRequireSignIn: () => void;
+  onRequireSignIn: (reason?: "expired") => void;
   trigger?: React.ReactNode;
 }
 
@@ -71,7 +71,7 @@ export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, tri
                   onDeleted(result);
                 },
                 onError: (err) => {
-                  if (isApiError(err, "unauthorized")) onRequireSignIn();
+                  if (isApiError(err, "unauthorized")) onRequireSignIn("expired");
                   else if (isApiError(err, "forbidden")) setError("You can only delete your own snippets.");
                   else setError(describeError(err));
                 },

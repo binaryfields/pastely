@@ -1,7 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import type { ReactNode } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { codePointLength, utf8ByteLength } from "@/shared/lib/text";
+import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import {
   Form,
@@ -17,12 +20,20 @@ import { register } from "../api";
 import { type RegisterValues, registerSchema } from "../schemas";
 import { PasswordInput } from "./password-input";
 
-export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
+interface RegisterFormProps {
+  onSuccess: () => void;
+  /** Rendered after the "already registered" error (PRD A-11). */
+  signInLink?: (email: string) => ReactNode;
+}
+
+export function RegisterForm({ onSuccess, signInLink }: RegisterFormProps) {
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { email: "", username: "", password: "" },
   });
   const mutation = useMutation({ mutationFn: register });
+  const password = useWatch({ control: form.control, name: "password" }) ?? "";
+  const emailError = form.formState.errors.email;
 
   return (
     <Form {...form}>
@@ -36,7 +47,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
             onError: (error) => {
               // The two 409 cases differ only in message text (PRD A-3, B-4).
               if (isApiError(error, "conflict") && /email/i.test(error.message)) {
-                form.setError("email", { message: "This email is already registered." });
+                form.setError("email", { type: "taken", message: "This email is already registered." });
               } else if (isApiError(error, "conflict") && /username/i.test(error.message)) {
                 form.setError("username", { message: "This username is taken." });
               } else {
@@ -56,6 +67,9 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
                 <Input type="email" autoComplete="email" className="h-11 text-base" {...field} />
               </FormControl>
               <FormMessage />
+              {emailError?.type === "taken" && signInLink && (
+                <p className="text-sm">{signInLink(form.getValues("email").trim())}</p>
+              )}
             </FormItem>
           )}
         />
@@ -69,7 +83,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
                 <Input autoComplete="username" className="h-11 text-base" {...field} />
               </FormControl>
               <FormDescription>
-                3–30 letters, digits, dashes or underscores. Shown on your snippets.
+                3–30 letters, digits, dashes or underscores. Shown on your snippets; case-sensitive.
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -84,7 +98,7 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
               <FormControl>
                 <PasswordInput autoComplete="new-password" {...field} />
               </FormControl>
-              <FormDescription>At least 8 characters.</FormDescription>
+              <PasswordMeter password={password} hasError={!!form.formState.errors.password} />
               <FormMessage />
             </FormItem>
           )}
@@ -99,5 +113,45 @@ export function RegisterForm({ onSuccess }: { onSuccess: () => void }) {
         </Button>
       </form>
     </Form>
+  );
+}
+
+const MIN = 8;
+const MAX_BYTES = 72;
+
+/** Live password feedback (PRD A-12): progress toward 8 characters, then the 72-byte limit when near. */
+function PasswordMeter({ password, hasError }: { password: string; hasError: boolean }) {
+  const length = codePointLength(password);
+  const bytes = utf8ByteLength(password);
+  const ok = length >= MIN && bytes <= MAX_BYTES;
+  const segments = [1, 2, 3].map((i) => length >= (MIN * i) / 3);
+  let text = "At least 8 characters.";
+  if (length > 0 && length < MIN) text = `Use at least 8 characters (${length} so far).`;
+  else if (bytes > MAX_BYTES) text = `Too long: ${bytes} of ${MAX_BYTES} bytes.`;
+  else if (bytes > 60) text = `${bytes} of ${MAX_BYTES} bytes used.`;
+  else if (length >= MIN) text = "Looks good.";
+  return (
+    <div className="flex flex-col gap-2">
+      <div aria-hidden="true" className="flex gap-1">
+        {segments.map((filled, i) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed segments
+            key={i}
+            className={cn(
+              "h-1 flex-1 rounded-full",
+              !filled ? "bg-border" : ok ? "bg-online" : "bg-destructive",
+            )}
+          />
+        ))}
+      </div>
+      {!hasError && (
+        <p
+          aria-live="polite"
+          className={cn("text-[13px]", length > 0 && !ok ? "text-destructive" : "text-muted-foreground")}
+        >
+          {text}
+        </p>
+      )}
+    </div>
   );
 }

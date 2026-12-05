@@ -11,6 +11,12 @@ const absoluteFormat = new Intl.DateTimeFormat("en-GB", {
 const clockFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const shortDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const weekdayDateFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 export function formatCount(value: number): string {
   return countFormat.format(value);
@@ -77,4 +83,16 @@ export function expiryDate(createdAt: Date, days: number): Date {
   const date = new Date(createdAt);
   date.setDate(date.getDate() + days);
   return date;
+}
+
+/** "Tue, 15 Dec 2026". */
+export function formatWeekdayDate(date: Date): string {
+  const parts = weekdayDateFormat.formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("weekday")}, ${get("day")} ${get("month")} ${get("year")}`;
+}
+
+/** "tomorrow", "in 7 days". */
+export function formatInDays(days: number): string {
+  return relativeFormat.format(days, "day");
 }

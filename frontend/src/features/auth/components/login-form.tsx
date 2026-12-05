@@ -9,10 +9,16 @@ import { login } from "../api";
 import { type LoginValues, loginSchema } from "../schemas";
 import { PasswordInput } from "./password-input";
 
-export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
+export function LoginForm({
+  onSuccess,
+  defaultEmail = "",
+}: {
+  onSuccess: () => void;
+  defaultEmail?: string;
+}) {
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: defaultEmail, password: "" },
   });
   const mutation = useMutation({ mutationFn: login });
 

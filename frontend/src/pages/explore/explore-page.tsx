@@ -13,8 +13,28 @@ import {
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
 import { formatCount } from "@/shared/lib/format";
+import { Button } from "@/shared/ui/button";
+import { EmptyState, ErrorState } from "@/shared/ui/state";
 import { ListLayout } from "./list-layout";
-import { ListEmpty, ListError, ListSkeleton } from "./list-states";
+import { ListSkeleton } from "./list-states";
+
+function Logo() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h2" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2" />
+      <path d="M9 12h6" />
+    </svg>
+  );
+}
 
 export function ExplorePage() {
   const search = useSearch({ from: "/" });
@@ -80,19 +100,35 @@ export function ExplorePage() {
       <div className="mt-6 lg:hidden">{controls}</div>
 
       {list.isPending && <ListSkeleton />}
-      {list.isError && <ListError error={list.error} onRetry={() => void list.refetch()} />}
+      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {list.data &&
         list.data.items.length === 0 &&
         (page > 1 ? (
-          <ListEmpty title="No snippets on this page">
-            <Link to="/" search={{ sort: search.sort, reverse: search.reverse }}>
-              Go to page 1
-            </Link>
-          </ListEmpty>
+          <EmptyState
+            title="No snippets on this page"
+            actions={
+              <Button asChild variant="outline">
+                <Link to="/" search={{ sort: search.sort, reverse: search.reverse, size: search.size }}>
+                  Go to page 1
+                </Link>
+              </Button>
+            }
+          >
+            There {list.data.pageCount === 1 ? "is 1 page" : `are ${list.data.pageCount} pages`}. Snippets may
+            have expired since this link was made.
+          </EmptyState>
         ) : (
-          <ListEmpty title="Nothing here yet">
-            <Link to="/new">Paste the first snippet</Link>
-          </ListEmpty>
+          <EmptyState
+            icon={<Logo />}
+            title="Nothing here yet"
+            actions={
+              <Button asChild>
+                <Link to="/new">Paste the first snippet</Link>
+              </Button>
+            }
+          >
+            Snippets show up here as people publish them.
+          </EmptyState>
         ))}
       {list.data && list.data.items.length > 0 && (
         <div aria-busy={list.isPlaceholderData} className={list.isPlaceholderData ? "opacity-60" : undefined}>
