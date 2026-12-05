@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Initial JS (app shell)",
+    "path": "dist/assets/index-*.js",
+    "limit": "150 KB",
+    "gzip": true
+  }
+]

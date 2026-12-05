@@ -1,0 +1,25 @@
+set dotenv-load
+
+# Install dependencies
+install:
+	pnpm install
+
+# Dev server on :5173, proxying /v1 to the API on :8080 (backend: `just run`)
+dev:
+	pnpm dev
+
+build:
+	pnpm build
+
+check:
+	pnpm typecheck
+	pnpm lint
+	pnpm test
+
+# Production build plus the 150 KB initial-JS budget (PRD §8)
+size: build
+	pnpm size
+
+# End-to-end tests against the running backend; uses installed Chrome
+e2e:
+	PW_CHANNEL=chrome pnpm e2e
