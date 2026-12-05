@@ -76,3 +76,12 @@ describe("format and languages", () => {
     expect(languageInfo("cobol")).toMatchObject({ label: "cobol", shiki: null });
   });
 });
+
+describe("expiry (C-12)", () => {
+  it("adds whole days to the creation time", async () => {
+    const { expiryDate, formatDate } = await import("./format");
+    const created = new Date(2026, 11, 8, 9, 14);
+    expect(formatDate(expiryDate(created, 7))).toBe("15 Dec 2026");
+    expect(formatDate(expiryDate(created, 365))).toBe("8 Dec 2027");
+  });
+});

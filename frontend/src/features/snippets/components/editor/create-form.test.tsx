@@ -32,11 +32,17 @@ describe("CreateSnippetForm", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  it("pauses publishing while offline (G-7)", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    renderForm();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  });
+
   it("publishes with the expiry as a number of days and clears the draft", async () => {
     const { calls } = mockFetch(() => json(201, snippetWire({ id: "new1", title: "Hello" })));
     const { user, onPublished } = renderForm();
     await fillAndPublish(user);
-    await waitFor(() => expect(onPublished).toHaveBeenCalledOnce());
+    await waitFor(() => expect(onPublished).toHaveBeenCalledWith(expect.objectContaining({ id: "new1" }), 7));
     expect(calls[0]?.body).toEqual({
       title: "Hello",
       content: "echo hi",

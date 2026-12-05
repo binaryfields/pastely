@@ -14,6 +14,24 @@ interface CodePanelProps {
   ownerActions?: React.ReactNode;
 }
 
+/** The page URL without a line anchor. */
+function canonicalUrl(): string {
+  return window.location.href.split("#")[0] ?? window.location.href;
+}
+
+/** The Web Share API exists on most mobile browsers (PRD R-11); elsewhere Copy link stays. */
+function canShare(): boolean {
+  return typeof navigator.share === "function";
+}
+
+async function share(title: string, url: string) {
+  try {
+    await navigator.share({ title, url });
+  } catch {
+    // Dismissing the share sheet rejects; nothing to report.
+  }
+}
+
 function download(snippet: SnippetDetail, language: Language) {
   const blob = new Blob([snippet.content], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -37,12 +55,15 @@ export function CodePanel({ snippet, language, wrap, onDuplicate, ownerActions }
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           <Button onClick={() => copy(snippet.content)}>Copy</Button>
-          <Button
-            variant="outline"
-            onClick={() => copy(window.location.href.split("#")[0] ?? "", "Link copied")}
-          >
-            Copy link
-          </Button>
+          {canShare() ? (
+            <Button variant="outline" onClick={() => void share(snippet.title, canonicalUrl())}>
+              Share
+            </Button>
+          ) : (
+            <Button variant="outline" onClick={() => copy(canonicalUrl(), "Link copied")}>
+              Copy link
+            </Button>
+          )}
           <Button variant="outline" onClick={() => download(snippet, language)}>
             Download
           </Button>
@@ -52,7 +73,7 @@ export function CodePanel({ snippet, language, wrap, onDuplicate, ownerActions }
           {ownerActions}
         </div>
       </div>
-      <CodeView code={snippet.content} grammar={language.shiki} wrap={wrap} className="pb-4" />
+      <CodeView code={snippet.content} grammar={language.shiki} wrap={wrap} anchors className="pb-4" />
     </section>
   );
 }

@@ -10,6 +10,7 @@ const absoluteFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const clockFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const shortDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function formatCount(value: number): string {
   return countFormat.format(value);
@@ -62,4 +63,18 @@ export function formatClock(date: Date): string {
 
 export function formatShortDate(date: Date): string {
   return shortDateFormat.format(date);
+}
+
+export function formatDate(date: Date): string {
+  return dateFormat.format(date);
+}
+
+/**
+ * The expiry the server computed at creation: created_at plus whole days (PRD C-12). The API never
+ * returns it (B-2), so this is known only right after publishing.
+ */
+export function expiryDate(createdAt: Date, days: number): Date {
+  const date = new Date(createdAt);
+  date.setDate(date.getDate() + days);
+  return date;
 }

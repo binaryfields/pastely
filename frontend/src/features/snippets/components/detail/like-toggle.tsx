@@ -1,5 +1,6 @@
 import { Heart } from "lucide-react";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { useOnline } from "@/shared/hooks/use-online";
 import { toast } from "@/shared/ui/sonner";
 import { Toggle } from "@/shared/ui/toggle";
 import type { SnippetDetail } from "../../model";
@@ -17,12 +18,13 @@ interface LikeToggleProps {
 /** The pink like toggle with an optimistic update (PRD §7.5). Disabled while a request is in flight. */
 export function LikeToggle({ snippet, signedIn, onRequireSignIn, onGone }: LikeToggleProps) {
   const mutation = useToggleLike(snippet.id);
+  const online = useOnline();
 
   return (
     <Toggle
       variant="like"
       pressed={snippet.liked}
-      disabled={mutation.isPending}
+      disabled={mutation.isPending || !online}
       aria-label={snippet.liked ? `Liked, ${snippet.likes} likes` : `Like, ${snippet.likes} likes`}
       onPressedChange={() => {
         if (!signedIn) {

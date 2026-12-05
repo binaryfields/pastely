@@ -5,6 +5,7 @@ import {
   AuthorAvatar,
   DEFAULT_PAGE_SIZE,
   DeleteDialog,
+  PageSizeControl,
   Pagination,
   SnippetTimeline,
   SortControls,
@@ -31,21 +32,35 @@ export function UserPage() {
   const sort: SortKey = search.sort ?? "date";
   const reverse = search.reverse ?? false;
   const page = search.page ?? 1;
-  const list = useSnippetList({ username, sort, reverse, page, pageSize: DEFAULT_PAGE_SIZE });
+  const list = useSnippetList({ username, sort, reverse, page, pageSize: search.size ?? DEFAULT_PAGE_SIZE });
 
   useDocumentTitle(isMe ? "Your snippets" : `@${username}`);
   useBreadcrumbs([{ label: `@${username}` }]);
 
   const controls = (
-    <SortControls
-      sort={sort}
-      reverse={reverse}
-      onChange={(next) =>
-        navigate({
-          search: { sort: next.sort === "date" ? undefined : next.sort, reverse: next.reverse || undefined },
-        })
-      }
-    />
+    <div>
+      <SortControls
+        sort={sort}
+        reverse={reverse}
+        onChange={(next) =>
+          navigate({
+            search: {
+              size: search.size,
+              sort: next.sort === "date" ? undefined : next.sort,
+              reverse: next.reverse || undefined,
+            },
+          })
+        }
+      />
+      <PageSizeControl
+        value={search.size ?? DEFAULT_PAGE_SIZE}
+        onChange={(size) =>
+          void navigate({
+            search: (prev) => ({ ...prev, size: size === 20 ? undefined : size, page: undefined }),
+          })
+        }
+      />
+    </div>
   );
   const grouped = sort === "date";
 

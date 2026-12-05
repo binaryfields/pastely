@@ -14,6 +14,13 @@ interface CodeViewProps {
   grammar: string | null;
   wrap?: boolean;
   className?: string;
+  /** Line anchors: clicking a number sets #L12 and highlights the line; such URLs scroll to it (PRD R-9). */
+  anchors?: boolean;
+}
+
+function lineFromHash(): number | null {
+  const match = /^#L(\d+)$/.exec(window.location.hash);
+  return match ? Number(match[1]) : null;
 }
 
 /**
@@ -21,12 +28,35 @@ interface CodeViewProps {
  * loads. Tokens render as React text nodes, never as HTML. Line numbers sit in a separate column
  * that selection skips.
  */
-export function CodeView({ code: rawCode, grammar, wrap = false, className }: CodeViewProps) {
+export function CodeView({
+  code: rawCode,
+  grammar,
+  wrap = false,
+  className,
+  anchors = false,
+}: CodeViewProps) {
   const code = withoutTrailingNewline(rawCode);
   const lines = useMemo(() => code.split("\n"), [code]);
   const tooLarge = code.length > MAX_HIGHLIGHT_CHARS || lines.length > MAX_HIGHLIGHT_LINES;
   const [tokens, setTokens] = useState<HighlightToken[][] | null>(null);
   const mode = useThemeMode();
+  const [selected, setSelected] = useState<number | null>(() => (anchors ? lineFromHash() : null));
+
+  useEffect(() => {
+    if (!anchors) return;
+    const line = lineFromHash();
+    if (line)
+      requestAnimationFrame(() => document.getElementById(`L${line}`)?.scrollIntoView({ block: "center" }));
+    const onHashChange = () => setSelected(lineFromHash());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [anchors]);
+
+  function selectLine(line: number) {
+    // Replace, not push: line selection should not add history entries. The router's state is kept.
+    window.history.replaceState(window.history.state, "", `#L${line}`);
+    setSelected(line);
+  }
 
   useEffect(() => {
     setTokens(null);
@@ -58,15 +88,37 @@ export function CodeView({ code: rawCode, grammar, wrap = false, className }: Co
       <div className={cn("py-2", !wrap && "overflow-x-auto")}>
         <div className={cn("min-w-full", !wrap && "w-max")}>
           {lines.map((line, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional and never reorder
-            <div key={index} className="flex min-h-6">
-              <span
-                aria-hidden="true"
-                className="text-tertiary shrink-0 pr-5 text-right select-none"
-                style={{ width: gutterWidth }}
-              >
-                {index + 1}
-              </span>
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional and never reorder
+              key={index}
+              id={anchors ? `L${index + 1}` : undefined}
+              className={cn("flex min-h-6", selected === index + 1 && "bg-row-open")}
+            >
+              {anchors ? (
+                <a
+                  href={`#L${index + 1}`}
+                  tabIndex={-1}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectLine(index + 1);
+                  }}
+                  className={cn(
+                    "hover:text-foreground shrink-0 pr-5 text-right no-underline select-none",
+                    selected === index + 1 ? "text-brand" : "text-tertiary",
+                  )}
+                  style={{ width: gutterWidth }}
+                >
+                  {index + 1}
+                </a>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="text-tertiary shrink-0 pr-5 text-right select-none"
+                  style={{ width: gutterWidth }}
+                >
+                  {index + 1}
+                </span>
+              )}
               <code className={cn("pr-6", wrap ? "break-all whitespace-pre-wrap" : "whitespace-pre")}>
                 {tokens?.[index]
                   ? tokens[index].map((token, i) => (

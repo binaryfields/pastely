@@ -1,10 +1,12 @@
-import { clampPage, SORT_KEYS, type SortKey } from "@/features/snippets";
+import { clampPage, PAGE_SIZES, type PageSize, SORT_KEYS, type SortKey } from "@/features/snippets";
 
 /** Validated list search params (PRD D-4). Defaults are omitted so URLs stay clean. */
 export interface ListSearch {
   sort?: SortKey;
   reverse?: boolean;
   page?: number;
+  /** Page size other than the default 20 (PRD D-11). */
+  size?: Exclude<PageSize, 20>;
 }
 
 export function parseListSearch(search: Record<string, unknown>): ListSearch {
@@ -26,5 +28,8 @@ export function parseListSearch(search: Record<string, unknown>): ListSearch {
   }
   const page = clampPage(Number(search.page ?? 1));
   if (page > 1) result.page = page;
+  const size = Number(search.size);
+  if (size !== 20 && (PAGE_SIZES as readonly number[]).includes(size))
+    result.size = size as Exclude<PageSize, 20>;
   return result;
 }

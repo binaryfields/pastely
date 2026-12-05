@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { useOnline } from "@/shared/hooks/use-online";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +28,7 @@ export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, tri
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mutation = useDeleteSnippet();
+  const online = useOnline();
 
   return (
     <AlertDialog
@@ -59,7 +61,7 @@ export function DeleteDialog({ snippetId, title, onDeleted, onRequireSignIn, tri
           <AlertDialogCancel className="h-11">Cancel</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90 h-11"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || !online}
             onClick={(event) => {
               event.preventDefault();
               setError(null);

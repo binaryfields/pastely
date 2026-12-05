@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { describeError, isApiError } from "@/shared/api/errors";
+import { useOnline } from "@/shared/hooks/use-online";
 import { formatCount } from "@/shared/lib/format";
 import { codePointLength } from "@/shared/lib/text";
 import { Button } from "@/shared/ui/button";
@@ -17,7 +18,8 @@ import { LanguageCombobox } from "./language-combobox";
 
 interface CreateSnippetFormProps {
   initial: Draft | null;
-  onPublished: (snippet: SnippetDetail) => void;
+  /** Called with the chosen lifetime, so the page can show the expiry date (PRD C-12). */
+  onPublished: (snippet: SnippetDetail, expiresInDays: number) => void;
   /** The session ended; the draft is already saved (PRD A-8). */
   onSessionExpired: () => void;
   /** Link target for "My snippets" in the limit and uncertain-publish messages. */
@@ -44,6 +46,7 @@ export function CreateSnippetForm({
       : DEFAULTS,
   });
   const mutation = useCreateSnippet();
+  const online = useOnline();
   const [problem, setProblem] = useState<Problem | null>(null);
   const values = useWatch({ control: form.control });
   const contentLength = codePointLength(values.content ?? "");
@@ -71,7 +74,7 @@ export function CreateSnippetForm({
     mutation.mutate(data, {
       onSuccess: (snippet) => {
         clearDraft();
-        onPublished(snippet);
+        onPublished(snippet, data.expiresInDays);
       },
       onError: (error) => {
         if (isApiError(error, "unauthorized")) onSessionExpired();
@@ -200,7 +203,7 @@ export function CreateSnippetForm({
         )}
 
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" disabled={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending || !online}>
             {mutation.isPending
               ? "Publishing…"
               : problem?.kind === "uncertain"

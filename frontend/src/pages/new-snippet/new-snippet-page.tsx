@@ -4,6 +4,7 @@ import { CreateSnippetForm, loadDraft } from "@/features/snippets";
 import { useBreadcrumbs } from "@/shared/hooks/use-breadcrumbs";
 import { useCopy } from "@/shared/hooks/use-copy";
 import { useDocumentTitle } from "@/shared/hooks/use-document-title";
+import { expiryDate, formatDate } from "@/shared/lib/format";
 import { useSession } from "@/shared/session/store";
 import { toast } from "@/shared/ui/sonner";
 
@@ -51,10 +52,11 @@ export function NewSnippetPage() {
           leaving.current = true;
           void navigate({ to: "/login", search: { next: "/new" } });
         }}
-        onPublished={(snippet) => {
+        onPublished={(snippet, expiresInDays) => {
           leaving.current = true;
           const url = `${window.location.origin}/s/${snippet.id}`;
           toast.success("Snippet published", {
+            description: `Expires on ${formatDate(expiryDate(snippet.createdAt, expiresInDays))}.`,
             action: { label: "Copy link", onClick: () => void copy(url, "Link copied") },
           });
           void navigate({ to: "/s/$id", params: { id: snippet.id } });

@@ -37,6 +37,9 @@ describe("list params", () => {
     expect(parseListSearch({ sort: "date", page: "1" })).toEqual({});
     expect(parseListSearch({ sort: "bogus", page: "-4", reverse: "nope" })).toEqual({});
     expect(parseListSearch({ page: "1e12" })).toEqual({ page: 1_000_000 });
+    expect(parseListSearch({ size: "50" })).toEqual({ size: 50 });
+    expect(parseListSearch({ size: "20" })).toEqual({});
+    expect(parseListSearch({ size: "75" })).toEqual({});
   });
 });
 

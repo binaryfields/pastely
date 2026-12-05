@@ -3,6 +3,7 @@ import { useRef } from "react";
 import {
   DEFAULT_PAGE_SIZE,
   ExploreRail,
+  PageSizeControl,
   Pagination,
   SnippetTimeline,
   SortControls,
@@ -22,14 +23,18 @@ export function ExplorePage() {
   const sort: SortKey = search.sort ?? "date";
   const reverse = search.reverse ?? false;
   const page = search.page ?? 1;
-  const list = useSnippetList({ sort, reverse, page, pageSize: DEFAULT_PAGE_SIZE });
+  const list = useSnippetList({ sort, reverse, page, pageSize: search.size ?? DEFAULT_PAGE_SIZE });
 
   useDocumentTitle("Explore");
   useBreadcrumbs([{ label: "explore" }]);
 
   const changeSort = (next: { sort: SortKey; reverse: boolean }) =>
     navigate({
-      search: { sort: next.sort === "date" ? undefined : next.sort, reverse: next.reverse || undefined },
+      search: {
+        size: search.size,
+        sort: next.sort === "date" ? undefined : next.sort,
+        reverse: next.reverse || undefined,
+      },
     });
 
   const changePage = (next: number) => {
@@ -38,7 +43,19 @@ export function ExplorePage() {
     headingRef.current?.focus();
   };
 
-  const controls = <SortControls sort={sort} reverse={reverse} onChange={changeSort} />;
+  const controls = (
+    <div>
+      <SortControls sort={sort} reverse={reverse} onChange={changeSort} />
+      <PageSizeControl
+        value={search.size ?? DEFAULT_PAGE_SIZE}
+        onChange={(size) =>
+          void navigate({
+            search: (prev) => ({ ...prev, size: size === 20 ? undefined : size, page: undefined }),
+          })
+        }
+      />
+    </div>
+  );
   const grouped = sort === "date";
 
   return (

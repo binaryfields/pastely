@@ -1,6 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import { Toaster } from "@/shared/ui/sonner";
 import { Header } from "./header";
+import { OfflineBanner } from "./offline-banner";
 
 export function RootLayout() {
   return (
@@ -12,6 +13,7 @@ export function RootLayout() {
         Skip to content
       </a>
       <Header />
+      <OfflineBanner />
       <div id="main" className="flex flex-1 flex-col">
         <Outlet />
       </div>

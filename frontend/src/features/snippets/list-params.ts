@@ -27,6 +27,10 @@ const NATURAL_ORDER: Record<SortKey, "asc" | "desc"> = {
 export const MAX_PAGE = 1_000_000;
 export const DEFAULT_PAGE_SIZE = 20;
 
+/** Page sizes offered by the selector (PRD D-11); the API allows up to 100. */
+export const PAGE_SIZES = [20, 50, 100] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+
 export interface ListQuery {
   username?: string;
   sort: SortKey;
