@@ -1,0 +1,140 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isApiError } from "@/shared/api/errors";
+import * as api from "./api";
+import { snippetKeys } from "./keys";
+import type { ListQuery } from "./list-params";
+import type { SnippetDetail, SnippetPage } from "./model";
+
+export function useSnippetList(query: ListQuery) {
+  return useQuery({
+    queryKey: snippetKeys.list(query),
+    queryFn: ({ signal }) => api.listSnippets(query, signal),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Snippet detail. Every fetch counts a view on the server (PRD §4.5 #3), so the query is never
+ * refetched automatically and never prefetched (D-9).
+ */
+export function useSnippet(id: string) {
+  return useQuery({
+    queryKey: snippetKeys.detail(id),
+    queryFn: ({ signal }) => api.getSnippet(id, signal),
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+    retry: (failureCount, error) => !isApiError(error) || (error.kind === "network" && failureCount < 2),
+  });
+}
+
+export interface Insights {
+  sampleSize: number;
+  languages: { language: string; count: number }[];
+  authors: { username: string; count: number }[];
+}
+
+/** The insights rail (PRD D-14): one list request of the newest 100 snippets, counted on the client. */
+export function useInsights() {
+  return useQuery({
+    queryKey: snippetKeys.insights(),
+    queryFn: async ({ signal }): Promise<Insights> => {
+      const page = await api.listSnippets({ sort: "date", reverse: false, page: 1, pageSize: 100 }, signal);
+      return summarize(page);
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function summarize(page: SnippetPage): Insights {
+  const languages = new Map<string, number>();
+  const authors = new Map<string, number>();
+  for (const item of page.items) {
+    const language = item.language.trim().toLowerCase() || "plaintext";
+    languages.set(language, (languages.get(language) ?? 0) + 1);
+    authors.set(item.username, (authors.get(item.username) ?? 0) + 1);
+  }
+  const byCount = <K>(a: [K, number], b: [K, number]) => b[1] - a[1];
+  const sortedLanguages = [...languages.entries()].sort(byCount);
+  const top = sortedLanguages.slice(0, 6).map(([language, count]) => ({ language, count }));
+  const rest = sortedLanguages.slice(6).reduce((sum, [, count]) => sum + count, 0);
+  if (rest > 0) top.push({ language: "other", count: rest });
+  return {
+    sampleSize: page.items.length,
+    languages: top,
+    authors: [...authors.entries()]
+      .sort(byCount)
+      .slice(0, 5)
+      .map(([username, count]) => ({ username, count })),
+  };
+}
+
+export function useCreateSnippet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.createSnippet,
+    onSuccess: (snippet) => {
+      // Seed the cache so the author's first look does not count a view (PRD C-6).
+      queryClient.setQueryData(snippetKeys.detail(snippet.id), snippet);
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.insights() });
+    },
+  });
+}
+
+export function useDeleteSnippet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      try {
+        await api.deleteSnippet(id);
+        return { alreadyGone: false };
+      } catch (error) {
+        // Already deleted elsewhere or expired: the outcome the user wanted (PRD R-7a).
+        if (isApiError(error, "notFound")) return { alreadyGone: true };
+        throw error;
+      }
+    },
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: snippetKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: snippetKeys.insights() });
+    },
+  });
+}
+
+/** Optimistic like toggle with reconciliation and rollback (PRD §7.5). Never retried. */
+export function useToggleLike(id: string) {
+  const queryClient = useQueryClient();
+  const key = snippetKeys.detail(id);
+  return useMutation({
+    mutationFn: () => api.toggleLike(id),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<SnippetDetail>(key);
+      if (previous) {
+        queryClient.setQueryData<SnippetDetail>(key, {
+          ...previous,
+          liked: !previous.liked,
+          likes: previous.likes + (previous.liked ? -1 : 1),
+        });
+      }
+      return { previous };
+    },
+    onSuccess: (liked) => {
+      const optimistic = queryClient.getQueryData<SnippetDetail>(key);
+      if (optimistic && optimistic.liked !== liked) {
+        queryClient.setQueryData<SnippetDetail>(key, {
+          ...optimistic,
+          liked,
+          likes: optimistic.likes + (liked ? 1 : -1),
+        });
+      }
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+  });
+}
